@@ -1,0 +1,6 @@
+{
+  "name": "Waney & Co Store",
+  "description": "Waney & Co (AI Product Studio) rasmiy ilovalar do'koni — Telegram botlar, kompyuter va mobil dasturlar, o'yinlar va veb-saytlar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
