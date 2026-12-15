@@ -120,6 +120,11 @@ export interface Translations {
   superAdminFeaturedToggle: string;
   superAdminOfficialSuccess: string;
   superAdminOfficialListHeading: string;
+  // Empty Hero Welcome Banner
+  heroWelcomeBadge: string;
+  heroWelcomeTitle: string;
+  heroWelcomeSubtitle: string;
+  heroWelcomeCta: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -246,6 +251,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     superAdminFeaturedToggle: 'Bosh sahifa Hero Spotlight bannerida ko‘rsatish',
     superAdminOfficialSuccess: 'Rasmiy Waney & Co mahsuloti tasdiqlangan holda do‘konga qo‘shildi.',
     superAdminOfficialListHeading: 'Rasmiy Waney & Co mahsulotlari',
+    heroWelcomeBadge: 'Rasmiy do‘kon',
+    heroWelcomeTitle: 'Waney & Co Store’ga xush kelibsiz',
+    heroWelcomeSubtitle: 'Rasmiy va mustaqil dasturchilarning 100% bepul ilova, o‘yin, sayt va Telegram botlari yagona platformada.',
+    heroWelcomeCta: 'Bo‘limlarni ko‘rish',
   },
   ru: {
     allTab: 'Все',
@@ -369,6 +378,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     superAdminFeaturedToggle: 'Показывать в Hero Spotlight на главной',
     superAdminOfficialSuccess: 'Официальный продукт Waney & Co успешно опубликован.',
     superAdminOfficialListHeading: 'Официальные продукты Waney & Co',
+    heroWelcomeBadge: 'Официальный магазин',
+    heroWelcomeTitle: 'Добро пожаловать в Waney & Co Store',
+    heroWelcomeSubtitle: '100% бесплатные приложения, игры, сайты и Telegram-боты от Waney & Co и независимых разработчиков.',
+    heroWelcomeCta: 'Смотреть разделы',
   },
   en: {
     allTab: 'All',
@@ -492,5 +505,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     superAdminFeaturedToggle: 'Feature in main Hero Spotlight',
     superAdminOfficialSuccess: 'Official Waney & Co product published as approved.',
     superAdminOfficialListHeading: 'Official Waney & Co Products',
+    heroWelcomeBadge: 'Official Store',
+    heroWelcomeTitle: 'Welcome to Waney & Co Store',
+    heroWelcomeSubtitle: 'Explore 100% free apps, games, websites, and Telegram bots by Waney & Co and independent developers.',
+    heroWelcomeCta: 'Browse Categories',
   },
 };

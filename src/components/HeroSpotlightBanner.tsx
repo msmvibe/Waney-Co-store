@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CATEGORY_CONFIG, type StoreProduct } from '../types/product';
 import type { Translations } from '../i18n/translations';
 import { HERO_BACKDROP_IMAGE } from '../services/productStore';
@@ -11,6 +11,7 @@ interface HeroSpotlightBannerProps {
   t: Translations;
   onSelectProduct: (product: StoreProduct) => void;
   onTrackAction: (productId: string) => void;
+  onBrowseCategories?: () => void;
 }
 
 const AUTO_SLIDE_INTERVAL_MS = 7000;
@@ -21,13 +22,15 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
   t,
   onSelectProduct,
   onTrackAction,
+  onBrowseCategories,
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [manualTick, setManualTick] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [welcomeBgFailed, setWelcomeBgFailed] = useState(false);
 
-  // Pull all Featured items; if fewer than 2 are Featured, include latest products so multiple slides always cycle
+  // Pull Featured items first; if fewer than 2 are Featured, supplement with latest approved products
   const slides = useMemo(() => {
     const seen = new Set<string>();
     const list: StoreProduct[] = [];
@@ -41,13 +44,13 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
 
     if (list.length < 2) {
       const latestSorted = [...allProducts].sort((a, b) =>
-        b.updatedAt.localeCompare(a.updatedAt)
+        (b.createdAt || b.updatedAt).localeCompare(a.createdAt || a.updatedAt)
       );
       for (const item of latestSorted) {
         if (!seen.has(item.id)) {
           seen.add(item.id);
           list.push(item);
-          if (list.length >= 3) break;
+          if (list.length >= 5) break;
         }
       }
     }
@@ -69,7 +72,103 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
     return () => window.clearInterval(timer);
   }, [slideCount, isHovered, manualTick]);
 
-  if (slideCount === 0) return null;
+  if (slideCount === 0) {
+    return (
+      <section
+        aria-label={t.heroWelcomeTitle}
+        className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-6 pb-4"
+      >
+        <div className="relative overflow-hidden rounded-2xl bg-[#121316] text-white p-6 sm:p-9 lg:p-11">
+          {!welcomeBgFailed && (
+            <img
+              src={HERO_BACKDROP_IMAGE}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setWelcomeBgFailed(true)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C0E12]/95 via-[#121316]/88 to-[#121316]/65"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#01875F]/20 blur-3xl"
+          />
+
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-8 flex flex-col justify-between gap-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs text-zinc-300">
+                  <BadgeCheck className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+                  <span className="font-semibold text-[#34D399]">
+                    {t.heroWelcomeBadge}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>100% {t.freeLabel}</span>
+                </div>
+
+                <h1
+                  className="text-2xl sm:text-4xl font-semibold tracking-tight text-white leading-[1.14]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {t.heroWelcomeTitle}
+                </h1>
+
+                <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed max-w-xl">
+                  {t.heroWelcomeSubtitle}
+                </p>
+              </div>
+
+              {onBrowseCategories && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={onBrowseCategories}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-full bg-[#01875F] hover:bg-[#019B6D] text-xs sm:text-sm font-semibold text-white whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <span>{t.heroWelcomeCta}</span>
+                    <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="hidden lg:flex lg:col-span-4 items-center justify-end">
+              <div className="w-full max-w-[300px] rounded-2xl border border-[#34D399]/30 bg-[#181B20]/90 p-6 shadow-[0_0_45px_rgba(1,135,95,0.2)] flex flex-col items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-[#01875F] flex items-center justify-center shadow-sm">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-6 h-6 text-white"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M4.5 6.5L8.2 17.5L12 9.5L15.8 17.5L19.5 6.5"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-base font-semibold text-white">
+                    Waney &amp; Co Store
+                  </p>
+                  <p className="text-xs text-zinc-400">
+                    Mobile · PC · Games · Web · Bots
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const activeProduct = slides[safeSlideIndex];
   const config = CATEGORY_CONFIG[activeProduct.category];

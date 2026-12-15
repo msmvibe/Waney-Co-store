@@ -139,20 +139,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     void fetchApprovedRemoteProducts().then((remote) => {
-      if (!active || !remote) return;
-      if (remote.length > 0) {
-        setProducts((prev) => {
-          const remoteIds = new Set(remote.map((r) => r.id));
-          const merged = [
-            ...remote,
-            ...prev.filter(
-              (p) => !remoteIds.has(p.id) && p.source === 'official'
-            ),
-          ];
-          localProductRepository.saveProducts(merged);
-          return merged;
-        });
-      }
+      if (!active || remote === null) return;
+      setProducts(remote);
+      localProductRepository.saveProducts(remote);
     });
     return () => {
       active = false;
@@ -294,8 +283,11 @@ export default function App() {
   }, [developer, remoteDevProducts, products]);
 
   const featuredProducts = useMemo(() => {
-    const flagged = approvedProducts.filter((p) => p.isFeatured);
-    return flagged.length > 0 ? flagged : approvedProducts.slice(0, 3);
+    const sortedLatest = [...approvedProducts].sort((a, b) =>
+      (b.createdAt || b.updatedAt).localeCompare(a.createdAt || a.updatedAt)
+    );
+    const flagged = sortedLatest.filter((p) => p.isFeatured);
+    return flagged.length > 0 ? flagged : sortedLatest.slice(0, 5);
   }, [approvedProducts]);
 
   const selectedProduct = useMemo(() => {
@@ -638,9 +630,15 @@ export default function App() {
               scrollToTop();
             }}
             onTrackAction={handleTrackProductAction}
+            onBrowseCategories={() => {
+              const target = document.getElementById('store-categories');
+              if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
           />
 
-          <div className="divide-y divide-[#F1F3F4]">
+          <div id="store-categories" className="divide-y divide-[#F1F3F4]">
             {ORDERED_CATEGORIES.map((category) => (
               <CategoryRowSection
                 key={category}
