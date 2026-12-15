@@ -125,6 +125,21 @@ export interface Translations {
   heroWelcomeTitle: string;
   heroWelcomeSubtitle: string;
   heroWelcomeCta: string;
+  // Multi-Media Upload & Editing
+  profileEditApp: string;
+  profileEditHeading: string;
+  profileSaveChangesButton: string;
+  screenshotsLimitLabel: (count: number) => string;
+  videoLimitLabel: (count: number) => string;
+  addScreenshotPlaceholder: string;
+  addUrlButton: string;
+  uploadImageButton: string;
+  videoUrlPlaceholder: string;
+  uploadVideoButton: string;
+  uploadingMediaLabel: string;
+  mediaMaxReachedNote: string;
+  previewVideoHeading: string;
+  closeLightboxAria: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -255,6 +270,20 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     heroWelcomeTitle: 'Waney & Co Store’ga xush kelibsiz',
     heroWelcomeSubtitle: 'Rasmiy va mustaqil dasturchilarning 100% bepul ilova, o‘yin, sayt va Telegram botlari yagona platformada.',
     heroWelcomeCta: 'Bo‘limlarni ko‘rish',
+    profileEditApp: 'Tahrirlash',
+    profileEditHeading: 'Mahsulotni tahrirlash',
+    profileSaveChangesButton: 'O‘zgarishlarni saqlash',
+    screenshotsLimitLabel: (count) => `Skrinshotlar (${count}/3)`,
+    videoLimitLabel: (count) => `Preview video (${count}/1)`,
+    addScreenshotPlaceholder: 'Skrinshot URL (https://...) kiriting',
+    addUrlButton: 'Qo‘shish',
+    uploadImageButton: 'Rasm yuklash',
+    videoUrlPlaceholder: 'Video URL (.mp4, YouTube yoki yuklash)',
+    uploadVideoButton: 'Video yuklash',
+    uploadingMediaLabel: 'Yuklanmoqda...',
+    mediaMaxReachedNote: 'Maksimal limitga yetildi',
+    previewVideoHeading: 'Preview video',
+    closeLightboxAria: 'Ko‘rishni yopish',
   },
   ru: {
     allTab: 'Все',
@@ -382,6 +411,20 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     heroWelcomeTitle: 'Добро пожаловать в Waney & Co Store',
     heroWelcomeSubtitle: '100% бесплатные приложения, игры, сайты и Telegram-боты от Waney & Co и независимых разработчиков.',
     heroWelcomeCta: 'Смотреть разделы',
+    profileEditApp: 'Изменить',
+    profileEditHeading: 'Редактировать продукт',
+    profileSaveChangesButton: 'Сохранить изменения',
+    screenshotsLimitLabel: (count) => `Скриншоты (${count}/3)`,
+    videoLimitLabel: (count) => `Превью-видео (${count}/1)`,
+    addScreenshotPlaceholder: 'URL скриншота (https://...)',
+    addUrlButton: 'Добавить',
+    uploadImageButton: 'Загрузить фото',
+    videoUrlPlaceholder: 'URL видео (.mp4, YouTube или загрузка)',
+    uploadVideoButton: 'Загрузить видео',
+    uploadingMediaLabel: 'Загрузка...',
+    mediaMaxReachedNote: 'Достигнут лимит',
+    previewVideoHeading: 'Превью-видео',
+    closeLightboxAria: 'Закрыть просмотр',
   },
   en: {
     allTab: 'All',
@@ -509,5 +552,19 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     heroWelcomeTitle: 'Welcome to Waney & Co Store',
     heroWelcomeSubtitle: 'Explore 100% free apps, games, websites, and Telegram bots by Waney & Co and independent developers.',
     heroWelcomeCta: 'Browse Categories',
+    profileEditApp: 'Edit',
+    profileEditHeading: 'Edit Product',
+    profileSaveChangesButton: 'Save Changes',
+    screenshotsLimitLabel: (count) => `Screenshots (${count}/3)`,
+    videoLimitLabel: (count) => `Preview Video (${count}/1)`,
+    addScreenshotPlaceholder: 'Enter screenshot URL (https://...)',
+    addUrlButton: 'Add',
+    uploadImageButton: 'Upload Image',
+    videoUrlPlaceholder: 'Video URL (.mp4, YouTube, or upload file)',
+    uploadVideoButton: 'Upload Video',
+    uploadingMediaLabel: 'Uploading...',
+    mediaMaxReachedNote: 'Maximum reached',
+    previewVideoHeading: 'Preview Video',
+    closeLightboxAria: 'Close preview',
   },
 };

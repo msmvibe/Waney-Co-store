@@ -40,6 +40,7 @@ import {
   submitDeveloperApplication,
   submitDeveloperFreeProduct,
   SUPER_ADMIN_TELEGRAM_ID,
+  updateDeveloperFreeProduct,
 } from './services/supabaseStore';
 import { StoreHeader } from './components/StoreHeader';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
@@ -439,6 +440,31 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleUpdateDeveloperProduct = async (
+    productId: string,
+    input: ProductInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const isSuperAdmin = activeTelegramId === SUPER_ADMIN_TELEGRAM_ID;
+    if (!isSuperAdmin && (!developer || developer.status !== 'approved')) {
+      return { ok: false, error: 'Developer tasdiqlanmagan.' };
+    }
+    const callerId = isSuperAdmin
+      ? SUPER_ADMIN_TELEGRAM_ID
+      : developer!.telegramId;
+    const res = await updateDeveloperFreeProduct(productId, input, callerId);
+    if (!res.product) {
+      return { ok: false, error: res.error };
+    }
+    setProducts(res.allProducts);
+    setRemoteDevProducts((prev) =>
+      prev.map((p) => (p.id === res.product!.id ? res.product! : p))
+    );
+    if (isSuperAdmin) {
+      void loadDeveloperAndModeration(activeTelegramId);
+    }
+    return { ok: true };
+  };
+
   const handleDeleteDeveloperProduct = (id: string) => {
     void removeDeveloperProduct(id, activeTelegramId).then((next) => {
       setProducts(next);
@@ -608,6 +634,7 @@ export default function App() {
           onSubmitApplication={handleSubmitDeveloperApplication}
           onSignOut={handleSignOut}
           onPublishProduct={handlePublishDeveloperProduct}
+          onUpdateProduct={handleUpdateDeveloperProduct}
           onDeleteProduct={handleDeleteDeveloperProduct}
           onSelectProduct={(p) => {
             setSelectedProductId(p.id);

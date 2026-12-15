@@ -259,13 +259,92 @@ export async function submitDeveloperApplication(
   return { developer: fallbackDev };
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadStoreMediaFile(
+  file: File,
+  kind: 'screenshot' | 'video' | 'icon',
+  callerTelegramId: string
+): Promise<{ url: string | null; error?: string }> {
+  try {
+    const res = await fetch('/api/store/upload-media', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Media-Kind': kind,
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(callerTelegramId ? { 'X-Telegram-Id': callerTelegramId } : {}),
+      },
+      body: file,
+    });
+
+    const data = (await res.json()) as {
+      supabaseConfigured?: boolean;
+      url?: string | null;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      return { url: null, error: data.error || 'Faylni yuklab bo‘lmadi.' };
+    }
+
+    if (data.supabaseConfigured && data.url) {
+      return { url: data.url };
+    }
+
+    // Fallback when Supabase Storage isn't configured in local preview
+    if (kind !== 'video') {
+      const dataUrl = await readFileAsDataUrl(file);
+      return { url: dataUrl };
+    }
+
+    if (file.size <= 3.5 * 1024 * 1024) {
+      const dataUrl = await readFileAsDataUrl(file);
+      return { url: dataUrl };
+    }
+
+    return {
+      url: null,
+      error:
+        'Supabase Storage sozlanmagan. 3.5 MB dan katta video uchun tashqi video URL kiriting.',
+    };
+  } catch {
+    if (kind !== 'video') {
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        return { url: dataUrl };
+      } catch {
+        return { url: null, error: 'Faylni o‘qishda xatolik.' };
+      }
+    }
+    return { url: null, error: 'Videoni yuklashda xatolik yuz berdi.' };
+  }
+}
+
 export async function submitDeveloperFreeProduct(
   input: ProductInput,
   developerTelegramId: string
 ): Promise<{ product: StoreProduct | null; allProducts: StoreProduct[]; error?: string }> {
   const isSuperAdmin = developerTelegramId === SUPER_ADMIN_TELEGRAM_ID;
+  const cleanScreenshots = (input.screenshots ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const cleanVideoUrl = input.videoUrl?.trim() || undefined;
+
   const payload: ProductInput = {
     ...input,
+    screenshots: cleanScreenshots,
+    previewUrl: input.previewUrl?.trim() || cleanScreenshots[0] || undefined,
+    videoUrl: cleanVideoUrl,
     isFeatured: isSuperAdmin ? Boolean(input.isFeatured) : false,
     source: isSuperAdmin && input.source === 'official' ? 'official' : 'community',
     authorName:
@@ -310,6 +389,68 @@ export async function submitDeveloperFreeProduct(
 
   const next = localProductRepository.addProduct(payload);
   return { product: next[0] ?? null, allProducts: next };
+}
+
+export async function updateDeveloperFreeProduct(
+  productId: string,
+  input: ProductInput,
+  callerTelegramId: string
+): Promise<{ product: StoreProduct | null; allProducts: StoreProduct[]; error?: string }> {
+  const isSuperAdmin = callerTelegramId === SUPER_ADMIN_TELEGRAM_ID;
+  const cleanScreenshots = (input.screenshots ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const cleanVideoUrl = input.videoUrl?.trim() || undefined;
+
+  const payload: ProductInput = {
+    ...input,
+    screenshots: cleanScreenshots,
+    previewUrl: input.previewUrl?.trim() || cleanScreenshots[0] || undefined,
+    videoUrl: cleanVideoUrl,
+    isFeatured: isSuperAdmin ? Boolean(input.isFeatured) : false,
+  };
+
+  try {
+    const res = await fetch(
+      `/api/store/products/${encodeURIComponent(productId)}`,
+      {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: buildAuthHeaders(callerTelegramId),
+        body: JSON.stringify(payload),
+      }
+    );
+    const data = (await res.json()) as {
+      supabaseConfigured?: boolean;
+      product?: StoreProduct;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      return {
+        product: null,
+        allProducts: localProductRepository.listProducts(),
+        error: data.error || 'Mahsulotni yangilashda xatolik.',
+      };
+    }
+
+    if (data.product) {
+      const current = localProductRepository.listProducts();
+      const exists = current.some((p) => p.id === data.product!.id);
+      const next = exists
+        ? current.map((p) => (p.id === data.product!.id ? data.product! : p))
+        : [data.product, ...current];
+      localProductRepository.saveProducts(next);
+      return { product: data.product, allProducts: next };
+    }
+  } catch {
+    // Fallback to localStorage persistence
+  }
+
+  const next = localProductRepository.updateProduct(productId, payload);
+  const updated = next.find((p) => p.id === productId) ?? null;
+  return { product: updated, allProducts: next };
 }
 
 export async function removeDeveloperProduct(

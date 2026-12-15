@@ -57,6 +57,22 @@ function upgradeLegacyAsset(product: StoreProduct): StoreProduct {
   const resolvedDownloads =
     typeof product.downloadsCount === 'number' ? product.downloadsCount : 0;
 
+  const resolvedScreenshots = Array.isArray(product.screenshots) && product.screenshots.length > 0
+    ? product.screenshots
+        .slice(0, 3)
+        .map((s) =>
+          s.includes('hero_ecosystem_backdrop_')
+            ? HERO_BACKDROP_IMAGE
+            : s.includes('icon_')
+            ? STUDIO_ICON_PRESETS[category]
+            : s
+        )
+    : product.screenshotUrl
+    ? [product.screenshotUrl]
+    : product.previewUrl
+    ? [isOldHero ? HERO_BACKDROP_IMAGE : product.previewUrl]
+    : [];
+
   return {
     ...product,
     category,
@@ -70,14 +86,11 @@ function upgradeLegacyAsset(product: StoreProduct): StoreProduct {
         ? product.status
         : 'approved',
     iconUrl: isOldAsset ? STUDIO_ICON_PRESETS[category] : product.iconUrl,
-    previewUrl: isOldHero ? HERO_BACKDROP_IMAGE : product.previewUrl,
-    screenshots: product.screenshots?.map((s) =>
-      s.includes('hero_ecosystem_backdrop_')
-        ? HERO_BACKDROP_IMAGE
-        : s.includes('icon_')
-        ? STUDIO_ICON_PRESETS[category]
-        : s
-    ),
+    previewUrl: isOldHero
+      ? resolvedScreenshots[0] || HERO_BACKDROP_IMAGE
+      : product.previewUrl || resolvedScreenshots[0],
+    screenshots: resolvedScreenshots,
+    videoUrl: product.videoUrl ? String(product.videoUrl).trim() : undefined,
   };
 }
 

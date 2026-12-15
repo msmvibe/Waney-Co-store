@@ -6,8 +6,11 @@ import {
   Clock,
   Code2,
   ExternalLink,
+  Film,
+  ImagePlus,
   Loader2,
   LogOut,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
@@ -35,6 +38,7 @@ import {
 import {
   normalizeTelegramUsername,
   SUPER_ADMIN_TELEGRAM_ID,
+  uploadStoreMediaFile,
 } from '../services/supabaseStore';
 import { AppIcon } from './AppIcon';
 import { AdminModerationSection } from './AdminModerationSection';
@@ -60,6 +64,10 @@ interface ProfileViewProps {
   onPublishProduct: (
     input: ProductInput
   ) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateProduct: (
+    productId: string,
+    input: ProductInput
+  ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteProduct: (id: string) => void;
   onSelectProduct: (product: StoreProduct) => void;
   onRefreshModeration: () => void;
@@ -71,15 +79,6 @@ interface ProfileViewProps {
     productId: string,
     status: Extract<ModerationStatus, 'approved' | 'rejected'>
   ) => Promise<void>;
-}
-
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
 }
 
 function getInitials(name: string): string {
@@ -106,6 +105,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSubmitApplication,
   onSignOut,
   onPublishProduct,
+  onUpdateProduct,
   onDeleteProduct,
   onSelectProduct,
   onRefreshModeration,
@@ -131,9 +131,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [isSubmittingDev, setIsSubmittingDev] = useState(false);
   const [regError, setRegError] = useState('');
 
-  // Product Publisher (used for both Super Admin official & Approved Developer community)
+  // Product Publisher / Editor (used for both Super Admin official & Approved Developer community)
   const [isPublisherOpen, setIsPublisherOpen] = useState(initialOpenPublisher);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [isSubmittingProd, setIsSubmittingProd] = useState(false);
+  const [isUploadingIcon, setIsUploadingIcon] = useState(false);
+  const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [publishedPendingToast, setPublishedPendingToast] = useState(false);
   const [publishedOfficialToast, setPublishedOfficialToast] = useState(false);
 
@@ -147,7 +151,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [description, setDescription] = useState('');
   const [actionUrl, setActionUrl] = useState('https://');
   const [iconUrl, setIconUrl] = useState(STUDIO_ICON_PRESETS['Mobile Apps']);
-  const [screenshotUrl, setScreenshotUrl] = useState(HERO_BACKDROP_IMAGE);
+  const [screenshots, setScreenshots] = useState<string[]>([]);
+  const [screenshotUrlDraft, setScreenshotUrlDraft] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [videoUrlDraft, setVideoUrlDraft] = useState('');
   const [isFeaturedInput, setIsFeaturedInput] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -222,28 +229,169 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
+  const resetComposerForm = () => {
+    setEditingProductId(null);
+    setCategory('Mobile Apps');
+    setTitle('');
+    setPlatform(CATEGORY_CONFIG['Mobile Apps'].defaultPlatform);
+    setVersion('v1.0.0');
+    setTagline('');
+    setDescription('');
+    setActionUrl('https://');
+    setIconUrl(STUDIO_ICON_PRESETS['Mobile Apps']);
+    setScreenshots([]);
+    setScreenshotUrlDraft('');
+    setVideoUrl('');
+    setVideoUrlDraft('');
+    setIsFeaturedInput(false);
+    setFormError('');
+  };
+
+  const openEditorForProduct = (product: StoreProduct) => {
+    setEditingProductId(product.id);
+    setCategory(product.category);
+    setTitle(product.title);
+    setPlatform(product.platform);
+    setVersion(product.version);
+    setTagline(product.tagline);
+    setDescription(product.description);
+    setActionUrl(product.actionUrl);
+    setIconUrl(product.iconUrl || STUDIO_ICON_PRESETS[product.category]);
+    const existingShots =
+      product.screenshots && product.screenshots.length > 0
+        ? product.screenshots
+        : product.screenshotUrl
+        ? [product.screenshotUrl]
+        : product.previewUrl
+        ? [product.previewUrl]
+        : [];
+    setScreenshots(existingShots.filter(Boolean).slice(0, 3));
+    setScreenshotUrlDraft('');
+    setVideoUrl(product.videoUrl || '');
+    setVideoUrlDraft('');
+    setIsFeaturedInput(Boolean(product.isFeatured));
+    setFormError('');
+    setIsPublisherOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleIconFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setIsUploadingIcon(true);
+    setFormError('');
     try {
-      const dataUrl = await fileToDataUrl(file);
-      setIconUrl(dataUrl);
-    } catch {
-      setFormError('Ikonka faylini o‘qib bo‘lmadi.');
+      const callerId = isSuperAdmin
+        ? SUPER_ADMIN_TELEGRAM_ID
+        : activeTelegramId || developer?.telegramId || '';
+      const uploaded = await uploadStoreMediaFile(file, 'icon', callerId);
+      if (!uploaded.url) {
+        setFormError(uploaded.error || 'Ikonka faylini yuklab bo‘lmadi.');
+        return;
+      }
+      setIconUrl(uploaded.url);
+    } finally {
+      setIsUploadingIcon(false);
     }
   };
 
-  const handleScreenshotFile = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await fileToDataUrl(file);
-      setScreenshotUrl(dataUrl);
-    } catch {
-      setFormError('Skrinshot faylini o‘qib bo‘lmadi.');
+  const handleScreenshotFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    e.target.value = '';
+    if (!fileList || fileList.length === 0) return;
+
+    const remaining = Math.max(0, 3 - screenshots.length);
+    if (remaining === 0) {
+      setFormError('Maksimal 3 ta skrinshot qo‘shish mumkin.');
+      return;
     }
+
+    const filesToUpload = Array.from(fileList)
+      .filter((f) => f.type.startsWith('image/'))
+      .slice(0, remaining);
+    if (filesToUpload.length === 0) return;
+
+    setIsUploadingScreenshot(true);
+    setFormError('');
+    try {
+      const callerId = isSuperAdmin
+        ? SUPER_ADMIN_TELEGRAM_ID
+        : activeTelegramId || developer?.telegramId || '';
+      const uploadedUrls: string[] = [];
+      for (const file of filesToUpload) {
+        const res = await uploadStoreMediaFile(file, 'screenshot', callerId);
+        if (!res.url) {
+          setFormError(res.error || 'Skrinshot faylini yuklab bo‘lmadi.');
+          break;
+        }
+        uploadedUrls.push(res.url);
+      }
+      if (uploadedUrls.length > 0) {
+        setScreenshots((prev) => [...prev, ...uploadedUrls].slice(0, 3));
+      }
+    } finally {
+      setIsUploadingScreenshot(false);
+    }
+  };
+
+  const handleAddScreenshotUrl = () => {
+    if (screenshots.length >= 3) {
+      setFormError('Maksimal 3 ta skrinshot qo‘shish mumkin.');
+      return;
+    }
+    const trimmed = screenshotUrlDraft.trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      setFormError('Skrinshot uchun to‘g‘ri https:// havolasini kiriting.');
+      return;
+    }
+    setScreenshots((prev) => [...prev, trimmed].slice(0, 3));
+    setScreenshotUrlDraft('');
+    setFormError('');
+  };
+
+  const handleRemoveScreenshot = (idxToRemove: number) => {
+    setScreenshots((prev) => prev.filter((_, i) => i !== idxToRemove));
+  };
+
+  const handleVideoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (videoUrl) {
+      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
+      return;
+    }
+    setIsUploadingVideo(true);
+    setFormError('');
+    try {
+      const callerId = isSuperAdmin
+        ? SUPER_ADMIN_TELEGRAM_ID
+        : activeTelegramId || developer?.telegramId || '';
+      const res = await uploadStoreMediaFile(file, 'video', callerId);
+      if (!res.url) {
+        setFormError(res.error || 'Videoni yuklab bo‘lmadi.');
+        return;
+      }
+      setVideoUrl(res.url);
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
+
+  const handleAddVideoUrl = () => {
+    if (videoUrl) {
+      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
+      return;
+    }
+    const trimmed = videoUrlDraft.trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      setFormError('Video uchun to‘g‘ri https:// havolasini kiriting.');
+      return;
+    }
+    setVideoUrl(trimmed);
+    setVideoUrlDraft('');
+    setFormError('');
   };
 
   const handlePublishSubmit = async (e: React.FormEvent) => {
@@ -267,10 +415,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       return;
     }
 
+    const finalScreenshots = screenshots.slice(0, 3);
+    const finalVideoUrl = videoUrl.trim() || undefined;
+
     setIsSubmittingProd(true);
     setFormError('');
     try {
-      const result = await onPublishProduct({
+      const payload: ProductInput = {
         title: title.trim(),
         tagline: tagline.trim(),
         description: description.trim() || tagline.trim(),
@@ -278,8 +429,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         platform: platform.trim() || CATEGORY_CONFIG[category].defaultPlatform,
         version: version.trim() || 'v1.0.0',
         iconUrl: iconUrl.trim() || STUDIO_ICON_PRESETS[category],
-        previewUrl: screenshotUrl.trim() || HERO_BACKDROP_IMAGE,
-        screenshots: [screenshotUrl.trim() || HERO_BACKDROP_IMAGE],
+        previewUrl: finalScreenshots[0] || HERO_BACKDROP_IMAGE,
+        screenshots:
+          finalScreenshots.length > 0 ? finalScreenshots : [HERO_BACKDROP_IMAGE],
+        videoUrl: finalVideoUrl,
         actionUrl: trimmedUrl,
         features: [tagline.trim()],
         requirements:
@@ -296,18 +449,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           ? SUPER_ADMIN_TELEGRAM_ID
           : developer?.telegramId,
         status: isSuperAdmin ? 'approved' : 'pending',
-      });
+      };
+
+      const result = editingProductId
+        ? await onUpdateProduct(editingProductId, payload)
+        : await onPublishProduct(payload);
 
       if (!result.ok) {
         setFormError(result.error || 'Mahsulot yuborishda xatolik.');
         return;
       }
 
-      setTitle('');
-      setTagline('');
-      setDescription('');
-      setActionUrl('https://');
-      setIsFeaturedInput(false);
+      resetComposerForm();
       setIsPublisherOpen(false);
       onResetOpenPublisher?.();
       if (isSuperAdmin) {
@@ -346,7 +499,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <div className="flex items-start justify-between gap-4 border-b border-[#F1F3F4] pb-3.5">
         <div className="space-y-0.5">
           <h2 className="text-base sm:text-lg font-semibold text-[#202124]">
-            {t.profilePublishHeading}
+            {editingProductId ? t.profileEditHeading : t.profilePublishHeading}
           </h2>
           <p className="text-xs text-[#01875F] font-medium">
             {isSuperAdmin
@@ -357,6 +510,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <button
           type="button"
           onClick={() => {
+            resetComposerForm();
             setIsPublisherOpen(false);
             onResetOpenPublisher?.();
           }}
@@ -367,7 +521,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
-      <form onSubmit={handlePublishSubmit} className="space-y-4">
+      <form onSubmit={handlePublishSubmit} className="space-y-5">
         <div>
           <label className="block text-xs font-medium text-[#202124] mb-2">
             {t.categoryLabel}
@@ -482,66 +636,218 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="comm-icon"
-              className="block text-xs font-medium text-[#202124]"
-            >
-              Ikonka URL yoki rasm
-            </label>
-            <div className="flex items-center gap-2.5">
-              <AppIcon
-                src={iconUrl}
-                alt={title || 'Preview'}
-                category={category}
-                className="w-10 h-10 rounded-xl shrink-0"
-              />
-              <input
-                id="comm-icon"
-                type="text"
-                value={iconUrl}
-                onChange={(e) => setIconUrl(e.target.value)}
-                className="flex-1 h-10 rounded-xl border border-[#DADCE0] px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-              />
-              <label className="inline-flex items-center gap-1 h-10 px-3 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] cursor-pointer shrink-0">
+        {/* App Icon */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="comm-icon"
+            className="block text-xs font-medium text-[#202124]"
+          >
+            Ikonka URL yoki rasm
+          </label>
+          <div className="flex items-center gap-2.5">
+            <AppIcon
+              src={iconUrl}
+              alt={title || 'Preview'}
+              category={category}
+              className="w-10 h-10 rounded-xl shrink-0"
+            />
+            <input
+              id="comm-icon"
+              type="text"
+              value={iconUrl}
+              onChange={(e) => setIconUrl(e.target.value)}
+              className="flex-1 h-10 rounded-xl border border-[#DADCE0] px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+            />
+            <label className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] cursor-pointer shrink-0">
+              {isUploadingIcon ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#01875F]" />
+              ) : (
                 <Upload className="w-3.5 h-3.5" />
+              )}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                disabled={isUploadingIcon}
+                onChange={(e) => void handleIconFile(e)}
+                className="sr-only"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Screenshots Uploader (Max 3) */}
+        <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-[#202124] tabular-nums">
+              {t.screenshotsLimitLabel(screenshots.length)}
+            </span>
+            {screenshots.length < 3 ? (
+              <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#01875F] hover:bg-[#017553] text-xs font-medium text-white cursor-pointer transition-colors">
+                {isUploadingScreenshot ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{t.uploadingMediaLabel}</span>
+                  </>
+                ) : (
+                  <>
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>{t.uploadImageButton}</span>
+                  </>
+                )}
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={(e) => void handleIconFile(e)}
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  multiple
+                  disabled={isUploadingScreenshot}
+                  onChange={(e) => void handleScreenshotFiles(e)}
                   className="sr-only"
                 />
               </label>
-            </div>
+            ) : (
+              <span className="text-[11px] font-medium text-[#01875F]">
+                {t.mediaMaxReachedNote}
+              </span>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="comm-shot"
-              className="block text-xs font-medium text-[#202124]"
-            >
-              Skrinshot URL yoki rasm
-            </label>
-            <div className="flex items-center gap-2.5">
+          {screenshots.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {screenshots.map((shotUrl, idx) => (
+                <div
+                  key={`${shotUrl.slice(0, 24)}-${idx}`}
+                  className="relative aspect-video rounded-xl overflow-hidden border border-[#DADCE0] bg-white"
+                >
+                  <img
+                    src={shotUrl}
+                    alt={`Screenshot ${idx + 1}`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveScreenshot(idx)}
+                    aria-label={`Remove screenshot ${idx + 1}`}
+                    className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {screenshots.length < 3 && (
+            <div className="flex items-center gap-2">
               <input
-                id="comm-shot"
-                type="text"
-                value={screenshotUrl}
-                onChange={(e) => setScreenshotUrl(e.target.value)}
-                className="flex-1 h-10 rounded-xl border border-[#DADCE0] px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+                type="url"
+                value={screenshotUrlDraft}
+                onChange={(e) => setScreenshotUrlDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddScreenshotUrl();
+                  }
+                }}
+                placeholder={t.addScreenshotPlaceholder}
+                className="flex-1 h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
               />
-              <label className="inline-flex items-center gap-1 h-10 px-3 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5" />
+              <button
+                type="button"
+                onClick={handleAddScreenshotUrl}
+                className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] shrink-0"
+              >
+                {t.addUrlButton}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Preview Video Uploader (Max 1) */}
+        <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-[#202124] tabular-nums">
+              {t.videoLimitLabel(videoUrl ? 1 : 0)}
+            </span>
+            {!videoUrl ? (
+              <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#202124] hover:bg-black text-xs font-medium text-white cursor-pointer transition-colors">
+                {isUploadingVideo ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{t.uploadingMediaLabel}</span>
+                  </>
+                ) : (
+                  <>
+                    <Film className="w-3.5 h-3.5" />
+                    <span>{t.uploadVideoButton}</span>
+                  </>
+                )}
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={(e) => void handleScreenshotFile(e)}
+                  accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                  disabled={isUploadingVideo}
+                  onChange={(e) => void handleVideoFile(e)}
                   className="sr-only"
                 />
               </label>
-            </div>
+            ) : (
+              <span className="text-[11px] font-medium text-[#01875F]">
+                {t.mediaMaxReachedNote}
+              </span>
+            )}
           </div>
+
+          {videoUrl ? (
+            <div className="relative rounded-xl overflow-hidden border border-[#DADCE0] bg-[#121316] aspect-video max-w-sm">
+              {/youtube\.com|youtu\.be|vimeo\.com/i.test(videoUrl) ? (
+                <div className="h-full w-full flex flex-col items-center justify-center gap-2 p-4 text-center text-white">
+                  <Film className="w-7 h-7 text-[#34D399]" />
+                  <p className="text-xs text-zinc-300 truncate max-w-full px-2">
+                    {videoUrl}
+                  </p>
+                </div>
+              ) : (
+                <video
+                  src={videoUrl}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-cover"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setVideoUrl('')}
+                aria-label="Remove preview video"
+                className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                value={videoUrlDraft}
+                onChange={(e) => setVideoUrlDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddVideoUrl();
+                  }
+                }}
+                placeholder={t.videoUrlPlaceholder}
+                className="flex-1 h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+              />
+              <button
+                type="button"
+                onClick={handleAddVideoUrl}
+                className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] shrink-0"
+              >
+                {t.addUrlButton}
+              </button>
+            </div>
+          )}
         </div>
 
         <div>
@@ -585,6 +891,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              resetComposerForm();
               setIsPublisherOpen(false);
               onResetOpenPublisher?.();
             }}
@@ -594,13 +901,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </button>
           <button
             type="submit"
-            disabled={isSubmittingProd}
+            disabled={isSubmittingProd || isUploadingScreenshot || isUploadingVideo}
             className="inline-flex items-center gap-1.5 h-10 px-6 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs sm:text-sm font-medium text-white transition-colors disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
             <span>
               {isSubmittingProd
                 ? '...'
+                : editingProductId
+                ? t.profileSaveChangesButton
                 : isSuperAdmin
                 ? t.superAdminPublishButton.replace(/^\+\s*/, '')
                 : t.profileSubmitAppButton}
@@ -803,7 +1112,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsPublisherOpen((prev) => !prev)}
+                onClick={() => {
+                  if (isPublisherOpen && !editingProductId) {
+                    setIsPublisherOpen(false);
+                  } else {
+                    resetComposerForm();
+                    setIsPublisherOpen(true);
+                  }
+                }}
                 className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
@@ -883,14 +1199,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => onDeleteProduct(product.id)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#5F6368] hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.profileDeleteApp}</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditorForProduct(product)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#202124] hover:bg-[#F1F3F4] transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t.profileEditApp}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteProduct(product.id)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#5F6368] hover:text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t.profileDeleteApp}</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1116,7 +1442,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setIsPublisherOpen((prev) => !prev)}
+              onClick={() => {
+                if (isPublisherOpen && !editingProductId) {
+                  setIsPublisherOpen(false);
+                } else {
+                  resetComposerForm();
+                  setIsPublisherOpen(true);
+                }
+              }}
               className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
@@ -1214,14 +1547,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onDeleteProduct(product.id)}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#5F6368] hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t.profileDeleteApp}</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditorForProduct(product)}
+                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#202124] hover:bg-[#F1F3F4] transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t.profileEditApp}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteProduct(product.id)}
+                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#DADCE0] bg-white text-xs font-medium text-[#5F6368] hover:text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t.profileDeleteApp}</span>
+                    </button>
+                  </div>
                 </div>
               );
             })}

@@ -101,7 +101,37 @@ function mapDeveloperRow(row: Record<string, unknown>) {
   };
 }
 
+function sanitizeMediaUrl(raw: unknown): string {
+  const val = String(raw ?? '').trim();
+  if (!val) return '';
+  if (val.startsWith('/') && !val.startsWith('//')) return val;
+  if (/^https?:\/\//i.test(val)) return val;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  return '';
+}
+
+function sanitizeScreenshotsList(rawList: unknown, fallbackSingle?: unknown): string[] {
+  const arr = Array.isArray(rawList)
+    ? rawList.map((item) => sanitizeMediaUrl(item)).filter(Boolean)
+    : [];
+  const unique = Array.from(new Set(arr)).slice(0, 3);
+  if (unique.length > 0) return unique;
+  const fallback = sanitizeMediaUrl(fallbackSingle);
+  return fallback ? [fallback] : [];
+}
+
 function mapProductRow(row: Record<string, unknown>) {
+  const legacySingle = row.screenshot_url || row.preview_url;
+  const screenshots = sanitizeScreenshotsList(row.screenshots, legacySingle);
+  const videoUrl = sanitizeMediaUrl(row.video_url) || undefined;
+  const previewUrl =
+    sanitizeMediaUrl(row.preview_url) ||
+    screenshots[0] ||
+    sanitizeMediaUrl(row.screenshot_url) ||
+    undefined;
+
   return {
     id: String(row.id ?? ''),
     title: String(row.title ?? ''),
@@ -110,11 +140,11 @@ function mapProductRow(row: Record<string, unknown>) {
     category: String(row.category ?? 'Mobile Apps'),
     platform: String(row.platform ?? ''),
     version: String(row.version ?? 'v1.0.0'),
-    iconUrl: String(row.icon_url ?? ''),
-    previewUrl: row.preview_url ? String(row.preview_url) : undefined,
-    screenshots: Array.isArray(row.screenshots)
-      ? row.screenshots.map(String)
-      : [],
+    iconUrl: sanitizeMediaUrl(row.icon_url) || String(row.icon_url ?? ''),
+    previewUrl,
+    screenshotUrl: sanitizeMediaUrl(row.screenshot_url) || undefined,
+    screenshots,
+    videoUrl,
     actionUrl: String(row.action_url ?? ''),
     features: Array.isArray(row.features) ? row.features.map(String) : [],
     requirements: String(row.requirements ?? ''),
@@ -642,6 +672,136 @@ async function startServer(): Promise<void> {
     }
   });
 
+  const ALLOWED_IMAGE_MIMES: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+  };
+
+  const ALLOWED_VIDEO_MIMES: Record<string, string> = {
+    'video/mp4': 'mp4',
+    'video/webm': 'webm',
+    'video/quicktime': 'mov',
+    'video/ogg': 'ogv',
+  };
+
+  app.post(
+    '/api/store/upload-media',
+    express.raw({
+      type: ['image/*', 'video/*', 'application/octet-stream'],
+      limit: '48mb',
+    }),
+    async (req: Request, res: Response) => {
+      if (!verifySameOrigin(req)) {
+        res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
+        return;
+      }
+
+      const callerTg = resolveCallerTelegramId(req);
+      const adminCaller = isSuperAdminRequest(req);
+      const supabase = getSupabaseClient();
+
+      if (!supabase) {
+        res.json({ supabaseConfigured: false, url: null });
+        return;
+      }
+
+      if (!adminCaller) {
+        if (!callerTg) {
+          res.status(403).json({ error: 'Faqat tasdiqlangan developerlar fayl yuklay oladi.' });
+          return;
+        }
+        const { data: devRow } = await supabase
+          .from('store_developers')
+          .select('status')
+          .eq('telegram_id', callerTg)
+          .maybeSingle();
+
+        if (!devRow || devRow.status !== 'approved') {
+          res.status(403).json({
+            error: 'Faqat tasdiqlangan developerlar fayl yuklay oladi.',
+          });
+          return;
+        }
+      }
+
+      const rawMime = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const mediaKind = (req.get('x-media-kind') || 'screenshot').trim().toLowerCase();
+      const ext =
+        mediaKind === 'video'
+          ? ALLOWED_VIDEO_MIMES[rawMime]
+          : ALLOWED_IMAGE_MIMES[rawMime];
+
+      if (!ext) {
+        res.status(400).json({
+          error:
+            mediaKind === 'video'
+              ? 'Faqat MP4, WebM, MOV yoki OGV video formatlari qabul qilinadi.'
+              : 'Faqat PNG, JPG, WEBP yoki GIF rasm formatlari qabul qilinadi.',
+        });
+        return;
+      }
+
+      const fileBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const maxBytes = mediaKind === 'video' ? 45 * 1024 * 1024 : 8 * 1024 * 1024;
+      if (fileBuffer.length === 0 || fileBuffer.length > maxBytes) {
+        res.status(400).json({
+          error:
+            mediaKind === 'video'
+              ? 'Video hajmi 45 MB dan oshmasligi kerak.'
+              : 'Rasm hajmi 8 MB dan oshmasligi kerak.',
+        });
+        return;
+      }
+
+      const bucketName = (process.env.SUPABASE_STORAGE_BUCKET || 'store-media').trim();
+      const safeOwner = adminCaller ? 'official' : `dev-${callerTg}`;
+      const objectPath = `${safeOwner}/${mediaKind}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+
+      try {
+        let uploadResult = await supabase.storage
+          .from(bucketName)
+          .upload(objectPath, fileBuffer, {
+            contentType: rawMime,
+            upsert: false,
+          });
+
+        if (
+          uploadResult.error &&
+          /bucket/i.test(uploadResult.error.message || '')
+        ) {
+          await supabase.storage.createBucket(bucketName, { public: true });
+          uploadResult = await supabase.storage
+            .from(bucketName)
+            .upload(objectPath, fileBuffer, {
+              contentType: rawMime,
+              upsert: false,
+            });
+        }
+
+        if (uploadResult.error) {
+          res.status(500).json({
+            error: uploadResult.error.message || 'Faylni yuklab bo‘lmadi.',
+          });
+          return;
+        }
+
+        const { data: publicUrlData } = supabase.storage
+          .from(bucketName)
+          .getPublicUrl(objectPath);
+
+        res.json({
+          supabaseConfigured: true,
+          url: publicUrlData.publicUrl,
+        });
+      } catch {
+        res.status(500).json({ error: 'Supabase Storage bilan aloqa xatosi.' });
+      }
+    }
+  );
+
   app.post('/api/store/products', async (req: Request, res: Response) => {
     if (!verifySameOrigin(req)) {
       res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
@@ -659,11 +819,15 @@ async function startServer(): Promise<void> {
     const category = String(body?.category ?? 'Mobile Apps').trim();
     const platform = String(body?.platform ?? '').trim();
     const version = String(body?.version ?? 'v1.0.0').trim();
-    const iconUrl = String(body?.iconUrl ?? '').trim();
-    const previewUrl = body?.previewUrl ? String(body.previewUrl).trim() : '';
-    const screenshots = Array.isArray(body?.screenshots)
-      ? body.screenshots.map(String)
-      : [];
+    const iconUrl =
+      sanitizeMediaUrl(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
+    const screenshots = sanitizeScreenshotsList(
+      body?.screenshots,
+      body?.screenshotUrl || body?.previewUrl
+    );
+    const previewUrl =
+      sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
+    const videoUrl = sanitizeMediaUrl(body?.videoUrl);
     const actionUrl = String(body?.actionUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
@@ -715,8 +879,9 @@ async function startServer(): Promise<void> {
           platform,
           version,
           iconUrl,
-          previewUrl,
+          previewUrl: previewUrl || undefined,
           screenshots,
+          videoUrl: videoUrl || undefined,
           actionUrl,
           features,
           requirements,
@@ -754,37 +919,204 @@ async function startServer(): Promise<void> {
         }
       }
 
-      const { data, error } = await supabase
+      const insertPayload: Record<string, unknown> = {
+        id,
+        title,
+        tagline,
+        description,
+        category,
+        platform,
+        version,
+        icon_url: iconUrl,
+        preview_url: previewUrl,
+        screenshots,
+        video_url: videoUrl || null,
+        action_url: actionUrl,
+        features,
+        requirements,
+        is_featured: resolvedFeatured,
+        downloads_count: 0,
+        source: resolvedSource,
+        author_name: resolvedAuthorName,
+        author_telegram: authorTelegram,
+        developer_telegram_id: developerTelegramId,
+        status: resolvedStatus,
+        created_at: now,
+        updated_at: now,
+      };
+
+      let { data, error } = await supabase
         .from('store_products')
-        .insert({
-          id,
-          title,
-          tagline,
-          description,
-          category,
-          platform,
-          version,
-          icon_url: iconUrl,
-          preview_url: previewUrl,
-          screenshots,
-          action_url: actionUrl,
-          features,
-          requirements,
-          is_featured: resolvedFeatured,
-          downloads_count: 0,
-          source: resolvedSource,
-          author_name: resolvedAuthorName,
-          author_telegram: authorTelegram,
-          developer_telegram_id: developerTelegramId,
-          status: resolvedStatus,
-          created_at: now,
-          updated_at: now,
-        })
+        .insert(insertPayload)
         .select('*')
         .single();
 
+      if (error && /video_url/i.test(error.message || '')) {
+        delete insertPayload.video_url;
+        const retry = await supabase
+          .from('store_products')
+          .insert(insertPayload)
+          .select('*')
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
       if (error || !data) {
         res.status(500).json({ error: error?.message || 'Saqlashda xatolik.' });
+        return;
+      }
+
+      res.json({
+        supabaseConfigured: true,
+        product: mapProductRow(data as Record<string, unknown>),
+      });
+    } catch {
+      res.status(500).json({ error: 'Supabase bilan aloqa xatosi.' });
+    }
+  });
+
+  app.put('/api/store/products/:id', async (req: Request, res: Response) => {
+    if (!verifySameOrigin(req)) {
+      res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
+      return;
+    }
+
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ error: 'Mahsulot ID topilmadi.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown> | undefined;
+    const callerTg = resolveCallerTelegramId(req);
+    const adminCaller = isSuperAdminRequest(req);
+
+    const title = String(body?.title ?? '').trim();
+    const tagline = String(body?.tagline ?? '').trim();
+    const description = String(body?.description ?? tagline).trim();
+    const category = String(body?.category ?? 'Mobile Apps').trim();
+    const platform = String(body?.platform ?? '').trim();
+    const version = String(body?.version ?? 'v1.0.0').trim();
+    const iconUrl =
+      sanitizeMediaUrl(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
+    const screenshots = sanitizeScreenshotsList(
+      body?.screenshots,
+      body?.screenshotUrl || body?.previewUrl
+    );
+    const previewUrl =
+      sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
+    const videoUrl = sanitizeMediaUrl(body?.videoUrl);
+    const actionUrl = String(body?.actionUrl ?? '').trim();
+    const features = Array.isArray(body?.features)
+      ? body.features.map(String)
+      : [tagline];
+    const requirements = String(body?.requirements ?? platform).trim();
+
+    if (!title || !tagline || !/^https?:\/\//i.test(actionUrl)) {
+      res.status(400).json({
+        error: 'Mahsulot nomi, ta’rifi va to‘g‘ri https:// havolasini kiriting.',
+      });
+      return;
+    }
+
+    const validCategories = [
+      'Mobile Apps',
+      'PC Apps',
+      'Games',
+      'Websites',
+      'Telegram Bots',
+    ];
+    if (!validCategories.includes(category)) {
+      res.status(400).json({ error: 'Noto‘g‘ri kategoriya.' });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    const now = new Date().toISOString();
+    if (!supabase) {
+      res.json({ supabaseConfigured: false, ok: true });
+      return;
+    }
+
+    try {
+      const { data: existing, error: findErr } = await supabase
+        .from('store_products')
+        .select('id, developer_telegram_id, source, status, is_featured')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (findErr || !existing) {
+        res.status(404).json({ error: 'Mahsulot topilmadi.' });
+        return;
+      }
+
+      if (!adminCaller) {
+        if (
+          !callerTg ||
+          String(existing.developer_telegram_id || '') !== callerTg
+        ) {
+          res.status(403).json({ error: 'Tahrirlash uchun ruxsat berilmagan.' });
+          return;
+        }
+        const { data: devRow } = await supabase
+          .from('store_developers')
+          .select('status')
+          .eq('telegram_id', callerTg)
+          .maybeSingle();
+        if (!devRow || devRow.status !== 'approved') {
+          res.status(403).json({ error: 'Developer tasdiqlanmagan.' });
+          return;
+        }
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        title,
+        tagline,
+        description,
+        category,
+        platform,
+        version,
+        icon_url: iconUrl,
+        preview_url: previewUrl,
+        screenshots,
+        video_url: videoUrl || null,
+        action_url: actionUrl,
+        features,
+        requirements,
+        updated_at: now,
+      };
+
+      if (adminCaller) {
+        if (body?.isFeatured !== undefined) {
+          updatePayload.is_featured = Boolean(body.isFeatured);
+        }
+        if (body?.status === 'approved' || body?.status === 'pending' || body?.status === 'rejected') {
+          updatePayload.status = body.status;
+        }
+      }
+
+      let { data, error } = await supabase
+        .from('store_products')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+
+      if (error && /video_url/i.test(error.message || '')) {
+        delete updatePayload.video_url;
+        const retry = await supabase
+          .from('store_products')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (error || !data) {
+        res.status(500).json({ error: error?.message || 'Yangilashda xatolik.' });
         return;
       }
 

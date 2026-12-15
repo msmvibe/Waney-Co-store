@@ -1,5 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Cpu, Share2, Star } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Maximize2,
+  Play,
+  Share2,
+  Star,
+  X,
+} from 'lucide-react';
 import {
   CATEGORY_CONFIG,
   type ProductReview,
@@ -25,6 +36,56 @@ interface GooglePlayDetailViewProps {
   onTrackAction: (productId: string) => void;
 }
 
+function getSafeVideoSource(rawUrl?: string):
+  | { kind: 'embed'; src: string }
+  | { kind: 'direct'; src: string }
+  | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('data:video/')) {
+    return { kind: 'direct', src: trimmed };
+  }
+
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+
+    if (host === 'youtu.be') {
+      const id = url.pathname.replace(/^\/+/, '').split('/')[0];
+      if (/^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${id}` };
+      }
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      const v = url.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{6,20}$/.test(v)) {
+        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${v}` };
+      }
+      const embedMatch = url.pathname.match(/^\/embed\/([a-zA-Z0-9_-]{6,20})/);
+      if (embedMatch) {
+        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${embedMatch[1]}` };
+      }
+      const shortsMatch = url.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]{6,20})/);
+      if (shortsMatch) {
+        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${shortsMatch[1]}` };
+      }
+    }
+    if (host === 'vimeo.com') {
+      const id = url.pathname.replace(/^\/+/, '').split('/')[0];
+      if (/^\d{4,15}$/.test(id)) {
+        return { kind: 'embed', src: `https://player.vimeo.com/video/${id}` };
+      }
+    }
+
+    return { kind: 'direct', src: url.toString() };
+  } catch {
+    return null;
+  }
+}
+
 export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
   product,
   reviews,
@@ -38,23 +99,58 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
 }) => {
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const [copiedToast, setCopiedToast] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const config = CATEGORY_CONFIG[product.category];
+
+  const galleryImages = useMemo(() => {
+    const rawList =
+      product.screenshots && product.screenshots.length > 0
+        ? product.screenshots
+        : product.screenshotUrl
+        ? [product.screenshotUrl]
+        : product.previewUrl
+        ? [product.previewUrl]
+        : [HERO_BACKDROP_IMAGE];
+    return rawList.filter(Boolean).slice(0, 3);
+  }, [product.screenshots, product.screenshotUrl, product.previewUrl]);
+
+  const videoSource = useMemo(
+    () => getSafeVideoSource(product.videoUrl),
+    [product.videoUrl]
+  );
 
   useEffect(() => {
     setFailedImages({});
     setCopiedToast(false);
+    setLightboxIndex(null);
   }, [product.id]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onBack();
+        if (lightboxIndex !== null) {
+          setLightboxIndex(null);
+        } else {
+          onBack();
+        }
+      } else if (lightboxIndex !== null && galleryImages.length > 1) {
+        if (e.key === 'ArrowRight') {
+          setLightboxIndex((prev) =>
+            prev === null ? null : (prev + 1) % galleryImages.length
+          );
+        } else if (e.key === 'ArrowLeft') {
+          setLightboxIndex((prev) =>
+            prev === null
+              ? null
+              : (prev - 1 + galleryImages.length) % galleryImages.length
+          );
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onBack]);
+  }, [onBack, lightboxIndex, galleryImages.length]);
 
   const handleShare = async () => {
     const shareTarget = product.actionUrl || window.location.href;
@@ -68,13 +164,6 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
     setCopiedToast(true);
     window.setTimeout(() => setCopiedToast(false), 2600);
   };
-
-  const galleryImages =
-    product.screenshots && product.screenshots.length > 0
-      ? product.screenshots
-      : product.previewUrl
-      ? [product.previewUrl]
-      : [HERO_BACKDROP_IMAGE];
 
   return (
     <main className="flex-1 mx-auto w-full max-w-[1160px] px-4 sm:px-6 lg:px-8 py-8 space-y-10">
@@ -228,26 +317,62 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
         </div>
       </section>
 
-      {/* Bottom Section: Horizontal Scrollable Screenshots Gallery */}
+      {/* Horizontal Scrollable Media Gallery (1 Preview Video + up to 3 Screenshots) */}
       <section aria-label={t.screenshotsHeading} className="space-y-4">
-        <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+        <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x snap-mandatory">
+          {videoSource && (
+            <div className="relative w-[300px] sm:w-[420px] shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-[#E8EAED] bg-[#121316] shadow-[0_2px_8px_rgba(0,0,0,0.06)] snap-start">
+              {videoSource.kind === 'embed' ? (
+                <iframe
+                  src={videoSource.src}
+                  title={`${product.title} ${t.previewVideoHeading}`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <video
+                  src={videoSource.src}
+                  poster={galleryImages[0]}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="h-full w-full object-cover bg-black"
+                />
+              )}
+              <div className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                <Play className="w-3 h-3 fill-white" aria-hidden="true" />
+                <span>{t.previewVideoHeading}</span>
+              </div>
+            </div>
+          )}
+
           {galleryImages.map((imgUrl, idx) => {
             const isBroken = failedImages[idx];
             return (
-              <div
-                key={`${imgUrl}-${idx}`}
-                className="w-[290px] sm:w-[390px] shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-[#E8EAED] bg-[#F8F9FA] shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+              <button
+                key={`${imgUrl.slice(0, 32)}-${idx}`}
+                type="button"
+                onClick={() => !isBroken && setLightboxIndex(idx)}
+                disabled={isBroken}
+                aria-label={`${product.title} ${idx + 1}`}
+                className="group relative w-[290px] sm:w-[390px] shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-[#E8EAED] bg-[#F8F9FA] shadow-[0_2px_8px_rgba(0,0,0,0.04)] text-left snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F]"
               >
                 {!isBroken ? (
-                  <img
-                    src={imgUrl}
-                    alt={`${product.title} ${idx + 1}`}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedImages((prev) => ({ ...prev, [idx]: true }))
-                    }
-                    className="h-full w-full object-cover"
-                  />
+                  <>
+                    <img
+                      src={imgUrl}
+                      alt={`${product.title} ${idx + 1}`}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [idx]: true }))
+                      }
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                    <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </>
                 ) : (
                   <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center gap-2 bg-[#F8F9FA]">
                     <AppIcon
@@ -261,11 +386,77 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
                     </span>
                   </div>
                 )}
-              </div>
+              </button>
             );
           })}
         </div>
       </section>
+
+      {/* Screenshot Lightbox Viewer */}
+      {lightboxIndex !== null && galleryImages[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${product.title} ${lightboxIndex + 1}`}
+          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 sm:p-8"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            aria-label={t.closeLightboxAria}
+            className="absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {galleryImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + galleryImages.length) % galleryImages.length
+                  );
+                }}
+                aria-label="Previous screenshot"
+                className="absolute left-3 sm:left-6 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % galleryImages.length);
+                }}
+                aria-label="Next screenshot"
+                className="absolute right-3 sm:right-6 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-5xl w-full max-h-[85vh] flex flex-col items-center gap-3"
+          >
+            <img
+              src={galleryImages[lightboxIndex]}
+              alt={`${product.title} ${lightboxIndex + 1}`}
+              referrerPolicy="no-referrer"
+              className="max-h-[80vh] w-auto max-w-full rounded-xl object-contain shadow-2xl"
+            />
+            {galleryImages.length > 1 && (
+              <span className="text-xs font-mono-tabular text-white/75">
+                {lightboxIndex + 1} / {galleryImages.length}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* About This App Section */}
       <section

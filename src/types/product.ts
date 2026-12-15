@@ -53,7 +53,9 @@ export interface StoreProduct {
   version: string;
   iconUrl: string;
   previewUrl?: string;
+  screenshotUrl?: string;
   screenshots?: string[];
+  videoUrl?: string;
   accentTint?: string;
   actionUrl: string;
   features: string[];
@@ -78,7 +80,9 @@ export interface ProductInput {
   version: string;
   iconUrl: string;
   previewUrl?: string;
+  screenshotUrl?: string;
   screenshots?: string[];
+  videoUrl?: string;
   accentTint?: string;
   actionUrl: string;
   features: string[];
