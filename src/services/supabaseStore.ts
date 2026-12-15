@@ -308,8 +308,8 @@ function canvasToBlob(
 
 async function compressImageWithCanvas(
   file: File,
-  maxDimension = 1280,
-  quality = 0.8
+  maxDimension = 900,
+  quality = 0.7
 ): Promise<File> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return file;
@@ -342,7 +342,6 @@ async function compressImageWithCanvas(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    // Prefer WebP at quality 0.8; fallback to JPEG at quality 0.8 if WebP is unsupported
     let compressedBlob = await canvasToBlob(canvas, 'image/webp', quality);
     if (!compressedBlob || compressedBlob.type !== 'image/webp') {
       ctx.save();
@@ -354,11 +353,6 @@ async function compressImageWithCanvas(
     }
 
     if (!compressedBlob) return file;
-
-    // Keep original only if it was already within target dimensions and smaller than re-encoded output
-    if (scale === 1 && file.size > 0 && file.size <= compressedBlob.size && file.size <= 250 * 1024) {
-      return file;
-    }
 
     const outMime = compressedBlob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
     const outExt = outMime === 'image/webp' ? 'webp' : 'jpg';
@@ -395,10 +389,11 @@ export async function uploadStoreMediaFile(
     };
   }
 
-  const maxDim = kind === 'icon' ? 512 : 1280;
-  const preparedFile = await compressImageWithCanvas(file, maxDim, 0.8);
+  const maxDim = kind === 'icon' ? 512 : 900;
+  const preparedFile = await compressImageWithCanvas(file, maxDim, 0.7);
   const safeExt = getSafeImageExtension(preparedFile);
 
+  // 1. Try server-side upload to Supabase Storage first
   try {
     const res = await fetch('/api/store/upload-media', {
       method: 'POST',
@@ -413,21 +408,21 @@ export async function uploadStoreMediaFile(
       body: preparedFile,
     });
 
-    const data = (await res.json()) as {
-      supabaseConfigured?: boolean;
-      url?: string | null;
-      error?: string;
-    };
-
-    if (!res.ok) {
-      return { url: null, error: data.error || 'Faylni yuklab bo‘lmadi.' };
+    if (res.ok) {
+      const data = (await res.json()) as {
+        supabaseConfigured?: boolean;
+        url?: string | null;
+      };
+      if (data.supabaseConfigured && data.url) {
+        return { url: data.url };
+      }
     }
+  } catch {
+    // Continue to direct client SDK or data URL fallback
+  }
 
-    if (data.supabaseConfigured && data.url) {
-      return { url: data.url };
-    }
-
-    // Secondary path: direct browser upload to public `store-media` bucket if client env vars are provided
+  // 2. Try direct browser Supabase Storage upload if VITE_SUPABASE_* keys are set
+  try {
     const browserSupabase = getBrowserSupabaseClient();
     if (browserSupabase) {
       const ownerPrefix = callerTelegramId
@@ -450,18 +445,21 @@ export async function uploadStoreMediaFile(
         }
       }
     }
-
-    // Fallback when Supabase Storage isn't configured in local preview
-    const dataUrl = await readFileAsDataUrl(preparedFile);
-    return { url: dataUrl };
   } catch {
-    try {
-      const dataUrl = await readFileAsDataUrl(preparedFile);
-      return { url: dataUrl };
-    } catch {
-      return { url: null, error: 'Faylni o‘qishda xatolik.' };
-    }
+    // Continue to data URL fallback
   }
+
+  // 3. Guaranteed instant fallback: compressed lightweight data URL (50-90 KB)
+  try {
+    const dataUrl = await readFileAsDataUrl(preparedFile);
+    if (dataUrl) {
+      return { url: dataUrl };
+    }
+  } catch {
+    // Ignore
+  }
+
+  return { url: null, error: 'Rasmni yuklashda xatolik yuz berdi.' };
 }
 
 export async function submitDeveloperFreeProduct(
