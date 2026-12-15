@@ -90,7 +90,6 @@ function upgradeLegacyAsset(product: StoreProduct): StoreProduct {
       ? resolvedScreenshots[0] || HERO_BACKDROP_IMAGE
       : product.previewUrl || resolvedScreenshots[0],
     screenshots: resolvedScreenshots,
-    videoUrl: product.videoUrl ? String(product.videoUrl).trim() : undefined,
   };
 }
 

@@ -1,3 +1,4 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   DeveloperRegistrationInput,
   ModerationStatus,
@@ -259,6 +260,120 @@ export async function submitDeveloperApplication(
   return { developer: fallbackDev };
 }
 
+let browserSupabaseClient: SupabaseClient | null | undefined;
+
+function getBrowserSupabaseClient(): SupabaseClient | null {
+  if (browserSupabaseClient !== undefined) return browserSupabaseClient;
+  const url = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+  const key = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  if (!url || !key) {
+    browserSupabaseClient = null;
+    return null;
+  }
+  browserSupabaseClient = createClient(url, key, {
+    auth: { persistSession: false },
+  });
+  return browserSupabaseClient;
+}
+
+function getSafeImageExtension(file: File): string {
+  const fromName = (file.name.split('.').pop() || '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toLowerCase();
+  if (
+    fromName &&
+    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'heif'].includes(fromName)
+  ) {
+    return fromName === 'jpeg' ? 'jpg' : fromName;
+  }
+  const mime = (file.type || '').toLowerCase();
+  if (mime === 'image/jpeg') return 'jpg';
+  if (mime === 'image/webp') return 'webp';
+  if (mime === 'image/gif') return 'gif';
+  if (mime === 'image/avif') return 'avif';
+  if (mime === 'image/heic') return 'heic';
+  if (mime === 'image/heif') return 'heif';
+  return 'png';
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+async function compressImageWithCanvas(
+  file: File,
+  maxDimension = 1280,
+  quality = 0.8
+): Promise<File> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return file;
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to decode image'));
+      el.src = objectUrl;
+    });
+
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    if (!srcW || !srcH) return file;
+
+    const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+    const targetW = Math.max(1, Math.round(srcW * scale));
+    const targetH = Math.max(1, Math.round(srcH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    // Prefer WebP at quality 0.8; fallback to JPEG at quality 0.8 if WebP is unsupported
+    let compressedBlob = await canvasToBlob(canvas, 'image/webp', quality);
+    if (!compressedBlob || compressedBlob.type !== 'image/webp') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.restore();
+      compressedBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+    }
+
+    if (!compressedBlob) return file;
+
+    // Keep original only if it was already within target dimensions and smaller than re-encoded output
+    if (scale === 1 && file.size > 0 && file.size <= compressedBlob.size && file.size <= 250 * 1024) {
+      return file;
+    }
+
+    const outMime = compressedBlob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    const outExt = outMime === 'image/webp' ? 'webp' : 'jpg';
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+    return new File([compressedBlob], `${baseName}.${outExt}`, {
+      type: outMime,
+      lastModified: Date.now(),
+    });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -270,20 +385,32 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 export async function uploadStoreMediaFile(
   file: File,
-  kind: 'screenshot' | 'video' | 'icon',
+  kind: 'screenshot' | 'icon',
   callerTelegramId: string
 ): Promise<{ url: string | null; error?: string }> {
+  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+    return {
+      url: null,
+      error: 'Iltimos, PNG, JPG yoki WEBP formatidagi rasm tanlang.',
+    };
+  }
+
+  const maxDim = kind === 'icon' ? 512 : 1280;
+  const preparedFile = await compressImageWithCanvas(file, maxDim, 0.8);
+  const safeExt = getSafeImageExtension(preparedFile);
+
   try {
     const res = await fetch('/api/store/upload-media', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
-        'Content-Type': file.type || 'application/octet-stream',
+        'Content-Type': preparedFile.type || `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`,
         'X-Media-Kind': kind,
+        'X-File-Ext': safeExt,
         'X-Requested-With': 'XMLHttpRequest',
         ...(callerTelegramId ? { 'X-Telegram-Id': callerTelegramId } : {}),
       },
-      body: file,
+      body: preparedFile,
     });
 
     const data = (await res.json()) as {
@@ -300,32 +427,40 @@ export async function uploadStoreMediaFile(
       return { url: data.url };
     }
 
-    // Fallback when Supabase Storage isn't configured in local preview
-    if (kind !== 'video') {
-      const dataUrl = await readFileAsDataUrl(file);
-      return { url: dataUrl };
-    }
-
-    if (file.size <= 3.5 * 1024 * 1024) {
-      const dataUrl = await readFileAsDataUrl(file);
-      return { url: dataUrl };
-    }
-
-    return {
-      url: null,
-      error:
-        'Supabase Storage sozlanmagan. 3.5 MB dan katta video uchun tashqi video URL kiriting.',
-    };
-  } catch {
-    if (kind !== 'video') {
-      try {
-        const dataUrl = await readFileAsDataUrl(file);
-        return { url: dataUrl };
-      } catch {
-        return { url: null, error: 'Faylni o‘qishda xatolik.' };
+    // Secondary path: direct browser upload to public `store-media` bucket if client env vars are provided
+    const browserSupabase = getBrowserSupabaseClient();
+    if (browserSupabase) {
+      const ownerPrefix = callerTelegramId
+        ? `dev-${callerTelegramId.replace(/[^0-9]/g, '')}`
+        : 'uploads';
+      const randomHex = Math.random().toString(16).slice(2, 10);
+      const objectPath = `${ownerPrefix}/${kind}-${Date.now()}-${randomHex}.${safeExt}`;
+      const { error: uploadErr } = await browserSupabase.storage
+        .from('store-media')
+        .upload(objectPath, preparedFile, {
+          contentType: preparedFile.type || `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`,
+          upsert: false,
+        });
+      if (!uploadErr) {
+        const { data: pub } = browserSupabase.storage
+          .from('store-media')
+          .getPublicUrl(objectPath);
+        if (pub?.publicUrl) {
+          return { url: pub.publicUrl };
+        }
       }
     }
-    return { url: null, error: 'Videoni yuklashda xatolik yuz berdi.' };
+
+    // Fallback when Supabase Storage isn't configured in local preview
+    const dataUrl = await readFileAsDataUrl(preparedFile);
+    return { url: dataUrl };
+  } catch {
+    try {
+      const dataUrl = await readFileAsDataUrl(preparedFile);
+      return { url: dataUrl };
+    } catch {
+      return { url: null, error: 'Faylni o‘qishda xatolik.' };
+    }
   }
 }
 
@@ -338,13 +473,11 @@ export async function submitDeveloperFreeProduct(
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 3);
-  const cleanVideoUrl = input.videoUrl?.trim() || undefined;
 
   const payload: ProductInput = {
     ...input,
     screenshots: cleanScreenshots,
     previewUrl: input.previewUrl?.trim() || cleanScreenshots[0] || undefined,
-    videoUrl: cleanVideoUrl,
     isFeatured: isSuperAdmin ? Boolean(input.isFeatured) : false,
     source: isSuperAdmin && input.source === 'official' ? 'official' : 'community',
     authorName:
@@ -401,13 +534,11 @@ export async function updateDeveloperFreeProduct(
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 3);
-  const cleanVideoUrl = input.videoUrl?.trim() || undefined;
 
   const payload: ProductInput = {
     ...input,
     screenshots: cleanScreenshots,
     previewUrl: input.previewUrl?.trim() || cleanScreenshots[0] || undefined,
-    videoUrl: cleanVideoUrl,
     isFeatured: isSuperAdmin ? Boolean(input.isFeatured) : false,
   };
 

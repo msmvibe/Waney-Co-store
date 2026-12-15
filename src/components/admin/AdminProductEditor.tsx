@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
-  Film,
   ImagePlus,
   Loader2,
   Sparkles,
@@ -54,7 +53,6 @@ function createInitialForm(
       iconUrl: editingProduct.iconUrl,
       previewUrl: editingProduct.previewUrl ?? existingShots[0] ?? '',
       screenshots: existingShots.slice(0, 3),
-      videoUrl: editingProduct.videoUrl ?? '',
       accentTint: editingProduct.accentTint,
       actionUrl: editingProduct.actionUrl,
       features: editingProduct.features,
@@ -76,7 +74,6 @@ function createInitialForm(
     iconUrl: STUDIO_ICON_PRESETS[defaultCategory],
     previewUrl: HERO_BACKDROP_IMAGE,
     screenshots: [],
-    videoUrl: '',
     actionUrl: 'https://',
     features: [
       'Tezkor va barqaror ishlash',
@@ -127,14 +124,11 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     return [];
   });
   const [screenshotUrlDraft, setScreenshotUrlDraft] = useState('');
-  const [videoUrl, setVideoUrl] = useState<string>(
-    () => editingProduct?.videoUrl ?? ''
-  );
-  const [videoUrlDraft, setVideoUrlDraft] = useState('');
+  const [showScreenshotUrlInput, setShowScreenshotUrlInput] = useState(false);
   const [isIconDragging, setIsIconDragging] = useState(false);
   const [isShotsDragging, setIsShotsDragging] = useState(false);
+  const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [isUploadingShot, setIsUploadingShot] = useState(false);
-  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [formError, setFormError] = useState('');
 
   const parsedScreenshots = useMemo(
@@ -165,13 +159,31 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
 
   const processIconFiles = async (files: FileList | null) => {
     const file = files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
+    if (
+      !file ||
+      (!file.type.startsWith('image/') &&
+        !/\.(png|jpe?g|webp|gif|avif|heic|heif)$/i.test(file.name))
+    ) {
+      return;
+    }
+    setIsUploadingIcon(true);
+    setFormError('');
     try {
-      const dataUrl = await fileToDataUrl(file);
-      setFormState((prev) => ({ ...prev, iconUrl: dataUrl }));
-      setFormError('');
+      const res = await uploadStoreMediaFile(
+        file,
+        'icon',
+        SUPER_ADMIN_TELEGRAM_ID
+      );
+      if (res.url) {
+        setFormState((prev) => ({ ...prev, iconUrl: res.url! }));
+      } else {
+        const dataUrl = await fileToDataUrl(file);
+        setFormState((prev) => ({ ...prev, iconUrl: dataUrl }));
+      }
     } catch {
       setFormError('Ikonka faylini o‘qishda xatolik yuz berdi.');
+    } finally {
+      setIsUploadingIcon(false);
     }
   };
 
@@ -183,7 +195,13 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       return;
     }
     const imageFiles = Array.from(files)
-      .filter((f) => f.type.startsWith('image/'))
+      .filter(
+        (f) =>
+          f.type !== 'image/svg+xml' &&
+          !/\.svg$/i.test(f.name) &&
+          (f.type.startsWith('image/') ||
+            /\.(png|jpe?g|webp|gif|avif|heic|heif)$/i.test(f.name))
+      )
       .slice(0, remaining);
     if (imageFiles.length === 0) return;
     setIsUploadingShot(true);
@@ -229,46 +247,6 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     setScreenshots((prev) => prev.filter((_, i) => i !== idxToRemove));
   };
 
-  const processVideoFile = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
-    if (videoUrl) {
-      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
-      return;
-    }
-    setIsUploadingVideo(true);
-    setFormError('');
-    try {
-      const res = await uploadStoreMediaFile(
-        file,
-        'video',
-        SUPER_ADMIN_TELEGRAM_ID
-      );
-      if (!res.url) {
-        setFormError(res.error || 'Videoni yuklab bo‘lmadi.');
-        return;
-      }
-      setVideoUrl(res.url);
-    } finally {
-      setIsUploadingVideo(false);
-    }
-  };
-
-  const handleAddVideoUrl = () => {
-    if (videoUrl) {
-      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
-      return;
-    }
-    const trimmed = videoUrlDraft.trim();
-    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
-      setFormError('Video uchun to‘g‘ri https:// havolasini kiriting.');
-      return;
-    }
-    setVideoUrl(trimmed);
-    setVideoUrlDraft('');
-    setFormError('');
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formState.title.trim()) {
@@ -301,7 +279,6 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
         parsedScreenshots[0] || formState.previewUrl?.trim() || HERO_BACKDROP_IMAGE,
       screenshots:
         parsedScreenshots.length > 0 ? parsedScreenshots : [HERO_BACKDROP_IMAGE],
-      videoUrl: videoUrl.trim() || undefined,
       actionUrl: formState.actionUrl.trim(),
       features: parsedFeatures,
       requirements: formState.requirements.trim() || activeConfig.defaultPlatform,
@@ -352,7 +329,8 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#01875F] hover:bg-[#01996B] text-xs sm:text-sm font-medium text-white transition-colors"
+            disabled={isUploadingIcon || isUploadingShot}
+            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#01875F] hover:bg-[#01996B] text-xs sm:text-sm font-medium text-white transition-colors disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
             <span>{editingProduct ? 'Saqlash' : 'Do‘konga qo‘shish'}</span>
@@ -568,14 +546,22 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                     className="w-full h-9 rounded-lg bg-[#131314] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
                   />
                   <div className="flex items-center justify-between gap-2 text-[11px] text-[#9AA0A6]">
-                    <span>PNG, JPG, WEBP faylni sudrab tashlang</span>
+                    <span>Telefon yoki kompyuterdan rasm tanlang</span>
                     <label className="inline-flex items-center gap-1.5 font-medium text-[#34D399] hover:underline cursor-pointer shrink-0">
-                      <Upload className="w-3 h-3" />
-                      <span>Fayl tanlash</span>
+                      {isUploadingIcon ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Upload className="w-3 h-3" />
+                      )}
+                      <span>{isUploadingIcon ? 'Yuklanmoqda...' : 'Fayl tanlash'}</span>
                       <input
                         type="file"
                         accept="image/*"
-                        onChange={(e) => void processIconFiles(e.target.files)}
+                        disabled={isUploadingIcon}
+                        onChange={(e) => {
+                          void processIconFiles(e.target.files);
+                          e.target.value = '';
+                        }}
                         className="sr-only"
                       />
                     </label>
@@ -590,27 +576,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 <span className="text-xs font-medium text-[#C4C7C5] tabular-nums">
                   Skrinshotlar ({parsedScreenshots.length}/3)
                 </span>
-                {parsedScreenshots.length < 3 ? (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#34D399] hover:underline cursor-pointer">
-                    {isUploadingShot ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="w-3.5 h-3.5" />
-                    )}
-                    <span>Rasm qo‘shish</span>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      multiple
-                      disabled={isUploadingShot}
-                      onChange={(e) => {
-                        void processScreenshotFiles(e.target.files);
-                        e.target.value = '';
-                      }}
-                      className="sr-only"
-                    />
-                  </label>
-                ) : (
+                {parsedScreenshots.length >= 3 && (
                   <span className="text-[11px] font-medium text-[#34D399]">
                     Maksimal 3 ta rasm
                   </span>
@@ -661,116 +627,74 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 )}
 
                 {parsedScreenshots.length < 3 && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="url"
-                      value={screenshotUrlDraft}
-                      onChange={(e) => setScreenshotUrlDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddScreenshotUrl();
-                        }
-                      }}
-                      placeholder="Skrinshot URL (https://...) kiriting yoki rasm tashlang"
-                      className="flex-1 h-9 rounded-lg bg-[#131314] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddScreenshotUrl}
-                      className="h-9 px-3 rounded-lg bg-[#28292C] hover:bg-[#35373B] text-xs font-medium text-white shrink-0"
-                    >
-                      Qo‘shish
-                    </button>
+                  <div className="space-y-2.5">
+                    <label className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#01875F]/50 bg-[#131314] hover:bg-[#192320] px-4 py-3.5 text-center cursor-pointer transition-colors">
+                      <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#34D399]">
+                        {isUploadingShot ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Yuklanmoqda...</span>
+                          </>
+                        ) : (
+                          <>
+                            <ImagePlus className="w-4 h-4" />
+                            <span>Rasm yuklash</span>
+                          </>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#9AA0A6]">
+                        Telefon yoki kompyuterdan 3 tagacha rasm tanlang
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={isUploadingShot}
+                        onChange={(e) => {
+                          void processScreenshotFiles(e.target.files);
+                          e.target.value = '';
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowScreenshotUrlInput((prev) => !prev)}
+                        className="text-[11px] font-medium text-[#9AA0A6] hover:text-[#34D399] underline underline-offset-2"
+                      >
+                        Yoki havola (URL) orqali qo‘shish
+                      </button>
+                    </div>
+
+                    {showScreenshotUrlInput && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="url"
+                          value={screenshotUrlDraft}
+                          onChange={(e) => setScreenshotUrlDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddScreenshotUrl();
+                            }
+                          }}
+                          placeholder="https://..."
+                          className="flex-1 h-9 rounded-lg bg-[#131314] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddScreenshotUrl}
+                          className="h-9 px-3 rounded-lg bg-[#28292C] hover:bg-[#35373B] text-xs font-medium text-white shrink-0"
+                        >
+                          Qo‘shish
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Preview Video (Max 1) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#C4C7C5] tabular-nums">
-                  Preview Video ({videoUrl ? 1 : 0}/1)
-                </span>
-                {!videoUrl ? (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#34D399] hover:underline cursor-pointer">
-                    {isUploadingVideo ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Film className="w-3.5 h-3.5" />
-                    )}
-                    <span>Video yuklash</span>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm,video/quicktime,video/ogg"
-                      disabled={isUploadingVideo}
-                      onChange={(e) => {
-                        void processVideoFile(e.target.files);
-                        e.target.value = '';
-                      }}
-                      className="sr-only"
-                    />
-                  </label>
-                ) : (
-                  <span className="text-[11px] font-medium text-[#34D399]">
-                    Maksimal 1 ta video
-                  </span>
-                )}
-              </div>
-
-              {videoUrl ? (
-                <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#131314] aspect-video max-w-xs">
-                  {/youtube\.com|youtu\.be|vimeo\.com/i.test(videoUrl) ? (
-                    <div className="h-full w-full flex flex-col items-center justify-center gap-1.5 p-3 text-center text-white">
-                      <Film className="w-6 h-6 text-[#34D399]" />
-                      <span className="text-[11px] text-[#C4C7C5] truncate max-w-full">
-                        {videoUrl}
-                      </span>
-                    </div>
-                  ) : (
-                    <video
-                      src={videoUrl}
-                      controls
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setVideoUrl('')}
-                    aria-label="Preview videoni o‘chirish"
-                    className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="url"
-                    value={videoUrlDraft}
-                    onChange={(e) => setVideoUrlDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddVideoUrl();
-                      }
-                    }}
-                    placeholder="Video URL (.mp4, YouTube) kiriting yoki fayl yuklang"
-                    className="flex-1 h-9 rounded-lg bg-[#131314] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddVideoUrl}
-                    className="h-9 px-3 rounded-lg bg-[#28292C] hover:bg-[#35373B] text-xs font-medium text-white shrink-0"
-                  >
-                    Qo‘shish
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Cpu,
   Maximize2,
-  Play,
   Share2,
   Star,
   X,
@@ -34,56 +33,6 @@ interface GooglePlayDetailViewProps {
   onSelectCategory: (category: StoreProduct['category']) => void;
   onSubmitReview: (input: ReviewInput) => void;
   onTrackAction: (productId: string) => void;
-}
-
-function getSafeVideoSource(rawUrl?: string):
-  | { kind: 'embed'; src: string }
-  | { kind: 'direct'; src: string }
-  | null {
-  if (!rawUrl) return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  if (trimmed.startsWith('data:video/')) {
-    return { kind: 'direct', src: trimmed };
-  }
-
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    const host = url.hostname.replace(/^www\./, '').toLowerCase();
-
-    if (host === 'youtu.be') {
-      const id = url.pathname.replace(/^\/+/, '').split('/')[0];
-      if (/^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
-        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${id}` };
-      }
-    }
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
-      const v = url.searchParams.get('v');
-      if (v && /^[a-zA-Z0-9_-]{6,20}$/.test(v)) {
-        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${v}` };
-      }
-      const embedMatch = url.pathname.match(/^\/embed\/([a-zA-Z0-9_-]{6,20})/);
-      if (embedMatch) {
-        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${embedMatch[1]}` };
-      }
-      const shortsMatch = url.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]{6,20})/);
-      if (shortsMatch) {
-        return { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${shortsMatch[1]}` };
-      }
-    }
-    if (host === 'vimeo.com') {
-      const id = url.pathname.replace(/^\/+/, '').split('/')[0];
-      if (/^\d{4,15}$/.test(id)) {
-        return { kind: 'embed', src: `https://player.vimeo.com/video/${id}` };
-      }
-    }
-
-    return { kind: 'direct', src: url.toString() };
-  } catch {
-    return null;
-  }
 }
 
 export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
@@ -114,11 +63,6 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
         : [HERO_BACKDROP_IMAGE];
     return rawList.filter(Boolean).slice(0, 3);
   }, [product.screenshots, product.screenshotUrl, product.previewUrl]);
-
-  const videoSource = useMemo(
-    () => getSafeVideoSource(product.videoUrl),
-    [product.videoUrl]
-  );
 
   useEffect(() => {
     setFailedImages({});
@@ -317,36 +261,9 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
         </div>
       </section>
 
-      {/* Horizontal Scrollable Media Gallery (1 Preview Video + up to 3 Screenshots) */}
+      {/* Horizontal Scrollable Screenshot Gallery (up to 3 Screenshots) */}
       <section aria-label={t.screenshotsHeading} className="space-y-4">
         <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x snap-mandatory">
-          {videoSource && (
-            <div className="relative w-[300px] sm:w-[420px] shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-[#E8EAED] bg-[#121316] shadow-[0_2px_8px_rgba(0,0,0,0.06)] snap-start">
-              {videoSource.kind === 'embed' ? (
-                <iframe
-                  src={videoSource.src}
-                  title={`${product.title} ${t.previewVideoHeading}`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="h-full w-full border-0"
-                />
-              ) : (
-                <video
-                  src={videoSource.src}
-                  poster={galleryImages[0]}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="h-full w-full object-cover bg-black"
-                />
-              )}
-              <div className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
-                <Play className="w-3 h-3 fill-white" aria-hidden="true" />
-                <span>{t.previewVideoHeading}</span>
-              </div>
-            </div>
-          )}
-
           {galleryImages.map((imgUrl, idx) => {
             const isBroken = failedImages[idx];
             return (

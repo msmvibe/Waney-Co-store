@@ -6,7 +6,6 @@ import {
   Clock,
   Code2,
   ExternalLink,
-  Film,
   ImagePlus,
   Loader2,
   LogOut,
@@ -137,7 +136,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [isSubmittingProd, setIsSubmittingProd] = useState(false);
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
-  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [publishedPendingToast, setPublishedPendingToast] = useState(false);
   const [publishedOfficialToast, setPublishedOfficialToast] = useState(false);
 
@@ -153,8 +151,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [iconUrl, setIconUrl] = useState(STUDIO_ICON_PRESETS['Mobile Apps']);
   const [screenshots, setScreenshots] = useState<string[]>([]);
   const [screenshotUrlDraft, setScreenshotUrlDraft] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [videoUrlDraft, setVideoUrlDraft] = useState('');
+  const [showScreenshotUrlInput, setShowScreenshotUrlInput] = useState(false);
   const [isFeaturedInput, setIsFeaturedInput] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -241,8 +238,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setIconUrl(STUDIO_ICON_PRESETS['Mobile Apps']);
     setScreenshots([]);
     setScreenshotUrlDraft('');
-    setVideoUrl('');
-    setVideoUrlDraft('');
+    setShowScreenshotUrlInput(false);
     setIsFeaturedInput(false);
     setFormError('');
   };
@@ -267,8 +263,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         : [];
     setScreenshots(existingShots.filter(Boolean).slice(0, 3));
     setScreenshotUrlDraft('');
-    setVideoUrl(product.videoUrl || '');
-    setVideoUrlDraft('');
+    setShowScreenshotUrlInput(false);
     setIsFeaturedInput(Boolean(product.isFeatured));
     setFormError('');
     setIsPublisherOpen(true);
@@ -308,7 +303,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
 
     const filesToUpload = Array.from(fileList)
-      .filter((f) => f.type.startsWith('image/'))
+      .filter(
+        (f) =>
+          f.type !== 'image/svg+xml' &&
+          !/\.svg$/i.test(f.name) &&
+          (f.type.startsWith('image/') ||
+            /\.(png|jpe?g|webp|gif|avif|heic|heif)$/i.test(f.name))
+      )
       .slice(0, remaining);
     if (filesToUpload.length === 0) return;
 
@@ -354,46 +355,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setScreenshots((prev) => prev.filter((_, i) => i !== idxToRemove));
   };
 
-  const handleVideoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (videoUrl) {
-      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
-      return;
-    }
-    setIsUploadingVideo(true);
-    setFormError('');
-    try {
-      const callerId = isSuperAdmin
-        ? SUPER_ADMIN_TELEGRAM_ID
-        : activeTelegramId || developer?.telegramId || '';
-      const res = await uploadStoreMediaFile(file, 'video', callerId);
-      if (!res.url) {
-        setFormError(res.error || 'Videoni yuklab bo‘lmadi.');
-        return;
-      }
-      setVideoUrl(res.url);
-    } finally {
-      setIsUploadingVideo(false);
-    }
-  };
-
-  const handleAddVideoUrl = () => {
-    if (videoUrl) {
-      setFormError('Faqat 1 ta preview video qo‘shish mumkin.');
-      return;
-    }
-    const trimmed = videoUrlDraft.trim();
-    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
-      setFormError('Video uchun to‘g‘ri https:// havolasini kiriting.');
-      return;
-    }
-    setVideoUrl(trimmed);
-    setVideoUrlDraft('');
-    setFormError('');
-  };
-
   const handlePublishSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isSuperAdmin && (!developer || developer.status !== 'approved')) return;
@@ -416,7 +377,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
 
     const finalScreenshots = screenshots.slice(0, 3);
-    const finalVideoUrl = videoUrl.trim() || undefined;
 
     setIsSubmittingProd(true);
     setFormError('');
@@ -432,7 +392,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         previewUrl: finalScreenshots[0] || HERO_BACKDROP_IMAGE,
         screenshots:
           finalScreenshots.length > 0 ? finalScreenshots : [HERO_BACKDROP_IMAGE],
-        videoUrl: finalVideoUrl,
         actionUrl: trimmedUrl,
         features: [tagline.trim()],
         requirements:
@@ -642,7 +601,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             htmlFor="comm-icon"
             className="block text-xs font-medium text-[#202124]"
           >
-            Ikonka URL yoki rasm
+            Ikonka rasm yoki URL
           </label>
           <div className="flex items-center gap-2.5">
             <AppIcon
@@ -651,27 +610,34 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               category={category}
               className="w-10 h-10 rounded-xl shrink-0"
             />
-            <input
-              id="comm-icon"
-              type="text"
-              value={iconUrl}
-              onChange={(e) => setIconUrl(e.target.value)}
-              className="flex-1 h-10 rounded-xl border border-[#DADCE0] px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-            />
-            <label className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] cursor-pointer shrink-0">
+            <label className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] cursor-pointer shrink-0 transition-colors">
               {isUploadingIcon ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#01875F]" />
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#01875F]" />
+                  <span>{t.uploadingMediaLabel}</span>
+                </>
               ) : (
-                <Upload className="w-3.5 h-3.5" />
+                <>
+                  <Upload className="w-3.5 h-3.5 text-[#01875F]" />
+                  <span>{t.uploadImageButton}</span>
+                </>
               )}
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept="image/*"
                 disabled={isUploadingIcon}
                 onChange={(e) => void handleIconFile(e)}
                 className="sr-only"
               />
             </label>
+            <input
+              id="comm-icon"
+              type="text"
+              value={iconUrl}
+              onChange={(e) => setIconUrl(e.target.value)}
+              placeholder="https://..."
+              className="flex-1 min-w-0 h-10 rounded-xl border border-[#DADCE0] px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+            />
           </div>
         </div>
 
@@ -681,29 +647,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <span className="text-xs font-semibold text-[#202124] tabular-nums">
               {t.screenshotsLimitLabel(screenshots.length)}
             </span>
-            {screenshots.length < 3 ? (
-              <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#01875F] hover:bg-[#017553] text-xs font-medium text-white cursor-pointer transition-colors">
-                {isUploadingScreenshot ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>{t.uploadingMediaLabel}</span>
-                  </>
-                ) : (
-                  <>
-                    <ImagePlus className="w-3.5 h-3.5" />
-                    <span>{t.uploadImageButton}</span>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  multiple
-                  disabled={isUploadingScreenshot}
-                  onChange={(e) => void handleScreenshotFiles(e)}
-                  className="sr-only"
-                />
-              </label>
-            ) : (
+            {screenshots.length >= 3 && (
               <span className="text-[11px] font-medium text-[#01875F]">
                 {t.mediaMaxReachedNote}
               </span>
@@ -737,115 +681,68 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           )}
 
           {screenshots.length < 3 && (
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={screenshotUrlDraft}
-                onChange={(e) => setScreenshotUrlDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddScreenshotUrl();
-                  }
-                }}
-                placeholder={t.addScreenshotPlaceholder}
-                className="flex-1 h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-              />
-              <button
-                type="button"
-                onClick={handleAddScreenshotUrl}
-                className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] shrink-0"
-              >
-                {t.addUrlButton}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Preview Video Uploader (Max 1) */}
-        <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-[#202124] tabular-nums">
-              {t.videoLimitLabel(videoUrl ? 1 : 0)}
-            </span>
-            {!videoUrl ? (
-              <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#202124] hover:bg-black text-xs font-medium text-white cursor-pointer transition-colors">
-                {isUploadingVideo ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>{t.uploadingMediaLabel}</span>
-                  </>
-                ) : (
-                  <>
-                    <Film className="w-3.5 h-3.5" />
-                    <span>{t.uploadVideoButton}</span>
-                  </>
-                )}
+            <div className="space-y-2.5">
+              <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#01875F]/45 bg-white hover:bg-[#F1F8F5] px-4 py-4 text-center cursor-pointer transition-colors">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#01875F]">
+                  {isUploadingScreenshot ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{t.uploadingMediaLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="w-4 h-4" />
+                      <span>{t.uploadImageButton}</span>
+                    </>
+                  )}
+                </div>
+                <span className="text-[11px] text-[#5F6368]">
+                  {t.chooseImagesDeviceHint}
+                </span>
                 <input
                   type="file"
-                  accept="video/mp4,video/webm,video/quicktime,video/ogg"
-                  disabled={isUploadingVideo}
-                  onChange={(e) => void handleVideoFile(e)}
+                  accept="image/*"
+                  multiple
+                  disabled={isUploadingScreenshot}
+                  onChange={(e) => void handleScreenshotFiles(e)}
                   className="sr-only"
                 />
               </label>
-            ) : (
-              <span className="text-[11px] font-medium text-[#01875F]">
-                {t.mediaMaxReachedNote}
-              </span>
-            )}
-          </div>
 
-          {videoUrl ? (
-            <div className="relative rounded-xl overflow-hidden border border-[#DADCE0] bg-[#121316] aspect-video max-w-sm">
-              {/youtube\.com|youtu\.be|vimeo\.com/i.test(videoUrl) ? (
-                <div className="h-full w-full flex flex-col items-center justify-center gap-2 p-4 text-center text-white">
-                  <Film className="w-7 h-7 text-[#34D399]" />
-                  <p className="text-xs text-zinc-300 truncate max-w-full px-2">
-                    {videoUrl}
-                  </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowScreenshotUrlInput((prev) => !prev)}
+                  className="text-[11px] font-medium text-[#5F6368] hover:text-[#01875F] underline underline-offset-2"
+                >
+                  {t.orAddViaUrlToggle}
+                </button>
+              </div>
+
+              {showScreenshotUrlInput && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={screenshotUrlDraft}
+                    onChange={(e) => setScreenshotUrlDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddScreenshotUrl();
+                      }
+                    }}
+                    placeholder={t.addScreenshotPlaceholder}
+                    className="flex-1 h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddScreenshotUrl}
+                    className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] shrink-0"
+                  >
+                    {t.addUrlButton}
+                  </button>
                 </div>
-              ) : (
-                <video
-                  src={videoUrl}
-                  controls
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="w-full h-full object-cover"
-                />
               )}
-              <button
-                type="button"
-                onClick={() => setVideoUrl('')}
-                aria-label="Remove preview video"
-                className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <input
-                type="url"
-                value={videoUrlDraft}
-                onChange={(e) => setVideoUrlDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddVideoUrl();
-                  }
-                }}
-                placeholder={t.videoUrlPlaceholder}
-                className="flex-1 h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-              />
-              <button
-                type="button"
-                onClick={handleAddVideoUrl}
-                className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] shrink-0"
-              >
-                {t.addUrlButton}
-              </button>
             </div>
           )}
         </div>
@@ -901,7 +798,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </button>
           <button
             type="submit"
-            disabled={isSubmittingProd || isUploadingScreenshot || isUploadingVideo}
+            disabled={isSubmittingProd || isUploadingIcon || isUploadingScreenshot}
             className="inline-flex items-center gap-1.5 h-10 px-6 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs sm:text-sm font-medium text-white transition-colors disabled:opacity-60"
           >
             <Check className="w-4 h-4" />

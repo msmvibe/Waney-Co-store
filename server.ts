@@ -106,7 +106,11 @@ function sanitizeMediaUrl(raw: unknown): string {
   if (!val) return '';
   if (val.startsWith('/') && !val.startsWith('//')) return val;
   if (/^https?:\/\//i.test(val)) return val;
-  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(val)) {
+  if (
+    /^data:image\/(png|jpeg|jpg|webp|gif|avif|heic|heif);base64,[a-zA-Z0-9+/=]+$/i.test(
+      val
+    )
+  ) {
     return val;
   }
   return '';
@@ -125,7 +129,6 @@ function sanitizeScreenshotsList(rawList: unknown, fallbackSingle?: unknown): st
 function mapProductRow(row: Record<string, unknown>) {
   const legacySingle = row.screenshot_url || row.preview_url;
   const screenshots = sanitizeScreenshotsList(row.screenshots, legacySingle);
-  const videoUrl = sanitizeMediaUrl(row.video_url) || undefined;
   const previewUrl =
     sanitizeMediaUrl(row.preview_url) ||
     screenshots[0] ||
@@ -144,7 +147,6 @@ function mapProductRow(row: Record<string, unknown>) {
     previewUrl,
     screenshotUrl: sanitizeMediaUrl(row.screenshot_url) || undefined,
     screenshots,
-    videoUrl,
     actionUrl: String(row.action_url ?? ''),
     features: Array.isArray(row.features) ? row.features.map(String) : [],
     requirements: String(row.requirements ?? ''),
@@ -678,20 +680,18 @@ async function startServer(): Promise<void> {
     'image/jpg': 'jpg',
     'image/webp': 'webp',
     'image/gif': 'gif',
+    'image/avif': 'avif',
+    'image/heic': 'heic',
+    'image/heif': 'heif',
   };
 
-  const ALLOWED_VIDEO_MIMES: Record<string, string> = {
-    'video/mp4': 'mp4',
-    'video/webm': 'webm',
-    'video/quicktime': 'mov',
-    'video/ogg': 'ogv',
-  };
+  const SAFE_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'heif']);
 
   app.post(
     '/api/store/upload-media',
     express.raw({
-      type: ['image/*', 'video/*', 'application/octet-stream'],
-      limit: '48mb',
+      type: ['image/*', 'application/octet-stream'],
+      limit: '12mb',
     }),
     async (req: Request, res: Response) => {
       if (!verifySameOrigin(req)) {
@@ -728,30 +728,30 @@ async function startServer(): Promise<void> {
       }
 
       const rawMime = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const mediaKind = (req.get('x-media-kind') || 'screenshot').trim().toLowerCase();
+      const rawKind = (req.get('x-media-kind') || 'screenshot').trim().toLowerCase();
+      const mediaKind = rawKind === 'icon' ? 'icon' : 'screenshot';
+      const rawExtHeader = (req.get('x-file-ext') || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
       const ext =
-        mediaKind === 'video'
-          ? ALLOWED_VIDEO_MIMES[rawMime]
-          : ALLOWED_IMAGE_MIMES[rawMime];
+        ALLOWED_IMAGE_MIMES[rawMime] ||
+        (SAFE_IMAGE_EXTS.has(rawExtHeader) ? rawExtHeader : '');
 
       if (!ext) {
         res.status(400).json({
-          error:
-            mediaKind === 'video'
-              ? 'Faqat MP4, WebM, MOV yoki OGV video formatlari qabul qilinadi.'
-              : 'Faqat PNG, JPG, WEBP yoki GIF rasm formatlari qabul qilinadi.',
+          error: 'Qo‘llab-quvvatlanadigan rasm fayl tanlang (PNG, JPG, WEBP, HEIC).',
         });
         return;
       }
 
+      const resolvedContentType =
+        rawMime && rawMime !== 'application/octet-stream' && rawMime.startsWith('image/')
+          ? rawMime
+          : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+
       const fileBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      const maxBytes = mediaKind === 'video' ? 45 * 1024 * 1024 : 8 * 1024 * 1024;
+      const maxBytes = 10 * 1024 * 1024;
       if (fileBuffer.length === 0 || fileBuffer.length > maxBytes) {
         res.status(400).json({
-          error:
-            mediaKind === 'video'
-              ? 'Video hajmi 45 MB dan oshmasligi kerak.'
-              : 'Rasm hajmi 8 MB dan oshmasligi kerak.',
+          error: 'Rasm hajmi 10 MB dan oshmasligi kerak.',
         });
         return;
       }
@@ -764,7 +764,7 @@ async function startServer(): Promise<void> {
         let uploadResult = await supabase.storage
           .from(bucketName)
           .upload(objectPath, fileBuffer, {
-            contentType: rawMime,
+            contentType: resolvedContentType,
             upsert: false,
           });
 
@@ -776,7 +776,7 @@ async function startServer(): Promise<void> {
           uploadResult = await supabase.storage
             .from(bucketName)
             .upload(objectPath, fileBuffer, {
-              contentType: rawMime,
+              contentType: resolvedContentType,
               upsert: false,
             });
         }
@@ -827,7 +827,6 @@ async function startServer(): Promise<void> {
     );
     const previewUrl =
       sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
-    const videoUrl = sanitizeMediaUrl(body?.videoUrl);
     const actionUrl = String(body?.actionUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
@@ -881,7 +880,6 @@ async function startServer(): Promise<void> {
           iconUrl,
           previewUrl: previewUrl || undefined,
           screenshots,
-          videoUrl: videoUrl || undefined,
           actionUrl,
           features,
           requirements,
@@ -930,7 +928,6 @@ async function startServer(): Promise<void> {
         icon_url: iconUrl,
         preview_url: previewUrl,
         screenshots,
-        video_url: videoUrl || null,
         action_url: actionUrl,
         features,
         requirements,
@@ -945,22 +942,11 @@ async function startServer(): Promise<void> {
         updated_at: now,
       };
 
-      let { data, error } = await supabase
+      const { data, error } = await supabase
         .from('store_products')
         .insert(insertPayload)
         .select('*')
         .single();
-
-      if (error && /video_url/i.test(error.message || '')) {
-        delete insertPayload.video_url;
-        const retry = await supabase
-          .from('store_products')
-          .insert(insertPayload)
-          .select('*')
-          .single();
-        data = retry.data;
-        error = retry.error;
-      }
 
       if (error || !data) {
         res.status(500).json({ error: error?.message || 'Saqlashda xatolik.' });
@@ -1006,7 +992,6 @@ async function startServer(): Promise<void> {
     );
     const previewUrl =
       sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
-    const videoUrl = sanitizeMediaUrl(body?.videoUrl);
     const actionUrl = String(body?.actionUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
@@ -1080,7 +1065,6 @@ async function startServer(): Promise<void> {
         icon_url: iconUrl,
         preview_url: previewUrl,
         screenshots,
-        video_url: videoUrl || null,
         action_url: actionUrl,
         features,
         requirements,
@@ -1096,24 +1080,12 @@ async function startServer(): Promise<void> {
         }
       }
 
-      let { data, error } = await supabase
+      const { data, error } = await supabase
         .from('store_products')
         .update(updatePayload)
         .eq('id', id)
         .select('*')
         .single();
-
-      if (error && /video_url/i.test(error.message || '')) {
-        delete updatePayload.video_url;
-        const retry = await supabase
-          .from('store_products')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        data = retry.data;
-        error = retry.error;
-      }
 
       if (error || !data) {
         res.status(500).json({ error: error?.message || 'Yangilashda xatolik.' });
