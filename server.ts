@@ -394,10 +394,13 @@ function mapDeveloperRow(row: Record<string, unknown>) {
   const isSuperAdminRow =
     telegramId === SUPER_ADMIN_TELEGRAM_ID || row.role === 'super_admin';
   const rawStatus = row.status;
+  const rawRole = row.role;
   const status =
-    rawStatus === 'approved' || rawStatus === 'rejected'
-      ? rawStatus
-      : isSuperAdminRow && !rawStatus
+    rawStatus === 'rejected' || rawRole === 'rejected'
+      ? 'rejected'
+      : rawStatus === 'approved' ||
+        rawRole === 'developer' ||
+        (isSuperAdminRow && !rawStatus)
       ? 'approved'
       : 'pending';
 
@@ -969,11 +972,14 @@ app.use(express.json({ limit: '5mb' }));
     if (telegramId === SUPER_ADMIN_TELEGRAM_ID) return true;
     await ensureTables(sql);
     const rows = (await sql`
-      SELECT status FROM waney_users
+      SELECT status, role FROM waney_users
       WHERE telegram_id::text = ${telegramId}
       LIMIT 1
     `) as Array<Record<string, unknown>>;
-    return Boolean(rows[0] && rows[0].status === 'approved');
+    return Boolean(
+      rows[0] &&
+        (rows[0].status === 'approved' || rows[0].role === 'developer')
+    );
   };
 
   app.get('/api/store/products', async (_req: Request, res: Response) => {
@@ -2192,6 +2198,7 @@ app.use(express.json({ limit: '5mb' }));
           `SELECT ${WANEY_USERS_SELECT_COLUMNS}
            FROM waney_users
            WHERE status = 'pending'
+             AND COALESCE(role, '') NOT IN ('draft_phone', 'draft_skills')
            ORDER BY created_at DESC`
         ),
         sql.query(
@@ -2241,12 +2248,13 @@ app.use(express.json({ limit: '5mb' }));
       try {
         await ensureTables(sql);
         const now = new Date().toISOString();
+        const nextRole = status === 'approved' ? 'developer' : 'rejected';
         const rows = (await sql.query(
           `UPDATE waney_users
-           SET status = $1, updated_at = $2
-           WHERE telegram_id::text = $3
+           SET status = $1, role = $2, updated_at = $3
+           WHERE telegram_id::text = $4
            RETURNING ${WANEY_USERS_SELECT_COLUMNS}`,
-          [status, now, telegramId]
+          [status, nextRole, now, telegramId]
         )) as Array<Record<string, unknown>>;
 
         res.json({
@@ -2393,6 +2401,694 @@ app.use(express.json({ limit: '5mb' }));
       const msg = getErrorMessage(err);
       console.error('[PUT /api/store/app-links]', msg);
       res.status(500).json({ error: msg });
+    }
+  });
+
+  // =========================================================================
+  // 24/7 Telegram Developers Application Bot Webhook ("Powered by Waney & Co")
+  // =========================================================================
+  const STORE_PUBLIC_URL = 'https://waneyco-store.vercel.app';
+
+  async function callDevsBotApi<T = Record<string, unknown>>(
+    botToken: string,
+    method: string,
+    payload: Record<string, unknown>
+  ): Promise<{ ok: boolean; result?: T; description?: string }> {
+    try {
+      const response = await fetch(
+        `https://api.telegram.org/bot${botToken}/${method}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: T;
+        description?: string;
+      };
+      return {
+        ok: Boolean(response.ok && data.ok),
+        result: data.result,
+        description: data.description,
+      };
+    } catch (err) {
+      return { ok: false, description: getErrorMessage(err) };
+    }
+  }
+
+  function escapeTelegramHtml(raw: unknown): string {
+    return String(raw ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  async function upsertBotUserFields(
+    sql: SqlClient,
+    meta: SchemaMeta,
+    telegramId: string,
+    fields: Record<string, unknown>
+  ): Promise<Record<string, unknown> | null> {
+    const userCols = meta.waneyUsers;
+    const now = new Date().toISOString();
+    const safeTgId = toDigitsOrDefault(telegramId, '');
+    if (!safeTgId) return null;
+
+    const existing = (await sql.query(
+      `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+       FROM waney_users
+       WHERE telegram_id::text = $1
+       LIMIT 1`,
+      [safeTgId]
+    )) as Array<Record<string, unknown>>;
+
+    if (existing[0]) {
+      const setClauses: string[] = [];
+      const vals: unknown[] = [];
+      const updates: Record<string, unknown> = { ...fields, updated_at: now };
+      for (const [col, val] of Object.entries(updates)) {
+        if (userCols.has(col)) {
+          vals.push(val);
+          setClauses.push(`${col} = $${vals.length}`);
+        }
+      }
+      if (setClauses.length === 0) return existing[0];
+      vals.push(safeTgId);
+      const updated = (await sql.query(
+        `UPDATE waney_users
+         SET ${setClauses.join(', ')}
+         WHERE telegram_id::text = $${vals.length}
+         RETURNING ${WANEY_USERS_SELECT_COLUMNS}`,
+        vals
+      )) as Array<Record<string, unknown>>;
+      return updated[0] ?? existing[0];
+    }
+
+    const cols: string[] = [];
+    const vals: unknown[] = [];
+    const uIdCol = userCols.get('id');
+    if (uIdCol && !uIdCol.hasDefault) {
+      cols.push('id');
+      vals.push(
+        uIdCol.dataType === 'uuid' ? crypto.randomUUID() : safeTgId
+      );
+    }
+
+    const defaultsAndFields: Record<string, unknown> = {
+      telegram_id: safeTgId,
+      full_name: '',
+      studio_name: '',
+      telegram_username: '',
+      phone_number: '',
+      bio: '',
+      role: 'draft_phone',
+      status: 'pending',
+      created_at: now,
+      updated_at: now,
+      ...fields,
+    };
+
+    for (const [col, val] of Object.entries(defaultsAndFields)) {
+      if (userCols.has(col) && !cols.includes(col)) {
+        cols.push(col);
+        vals.push(val);
+      }
+    }
+
+    const placeholders = cols.map((_, idx) => `$${idx + 1}`).join(', ');
+    const inserted = (await sql.query(
+      `INSERT INTO waney_users (${cols.join(', ')})
+       VALUES (${placeholders})
+       ON CONFLICT DO NOTHING
+       RETURNING ${WANEY_USERS_SELECT_COLUMNS}`,
+      vals
+    )) as Array<Record<string, unknown>>;
+
+    if (inserted[0]) return inserted[0];
+
+    const recheck = (await sql.query(
+      `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+       FROM waney_users
+       WHERE telegram_id::text = $1
+       LIMIT 1`,
+      [safeTgId]
+    )) as Array<Record<string, unknown>>;
+    return recheck[0] ?? null;
+  }
+
+  app.get('/api/devs-bot/set-webhook', async (req: Request, res: Response) => {
+    const botToken = (process.env.DEVS_BOT_TOKEN || '').trim();
+    if (!botToken) {
+      res.status(503).json({
+        ok: false,
+        error: 'DEVS_BOT_TOKEN muhit o‘zgaruvchisi sozlanmagan.',
+      });
+      return;
+    }
+
+    const queryUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || '')
+      .split(',')[0]
+      .trim();
+    const isLocalHost =
+      !forwardedHost ||
+      forwardedHost.startsWith('localhost') ||
+      forwardedHost.startsWith('127.0.0.1') ||
+      forwardedHost.startsWith('0.0.0.0');
+
+    const vercelUrl = (
+      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+      process.env.VERCEL_URL ||
+      ''
+    ).trim();
+
+    let baseUrl = '';
+    if (queryUrl && /^https:\/\/[^\s]+$/i.test(queryUrl)) {
+      baseUrl = queryUrl.replace(/\/+$/, '');
+    } else if (!isLocalHost) {
+      baseUrl = `https://${forwardedHost}`;
+    } else if (vercelUrl) {
+      baseUrl = vercelUrl.startsWith('http')
+        ? vercelUrl.replace(/\/+$/, '')
+        : `https://${vercelUrl.replace(/\/+$/, '')}`;
+    } else if (process.env.APP_URL && /^https:\/\//i.test(process.env.APP_URL)) {
+      baseUrl = process.env.APP_URL.trim().replace(/\/+$/, '');
+    } else {
+      baseUrl = STORE_PUBLIC_URL;
+    }
+
+    const webhookUrl = baseUrl.endsWith('/api/devs-bot/webhook')
+      ? baseUrl
+      : `${baseUrl}/api/devs-bot/webhook`;
+
+    const secretToken = (process.env.DEVS_BOT_WEBHOOK_SECRET || '').trim();
+    const payload: Record<string, unknown> = {
+      url: webhookUrl,
+      allowed_updates: ['message', 'callback_query'],
+      drop_pending_updates: false,
+    };
+    if (secretToken) {
+      payload.secret_token = secretToken;
+    }
+
+    const tgResponse = await callDevsBotApi(botToken, 'setWebhook', payload);
+    res.status(tgResponse.ok ? 200 : 502).json({
+      ...tgResponse,
+      webhookUrl,
+    });
+  });
+
+  app.post('/api/devs-bot/webhook', async (req: Request, res: Response) => {
+    const botToken = (process.env.DEVS_BOT_TOKEN || '').trim();
+    if (!botToken) {
+      res.status(503).json({
+        ok: false,
+        error: 'DEVS_BOT_TOKEN is not configured.',
+      });
+      return;
+    }
+
+    const configuredSecret = (process.env.DEVS_BOT_WEBHOOK_SECRET || '').trim();
+    if (configuredSecret) {
+      const providedSecret = (
+        req.get('x-telegram-bot-api-secret-token') || ''
+      ).trim();
+      if (providedSecret !== configuredSecret) {
+        res.status(401).json({ ok: false, error: 'Unauthorized webhook secret.' });
+        return;
+      }
+    }
+
+    const sql = getSql();
+    if (!sql) {
+      res.status(503).json({ ok: false, error: 'DATABASE_URL is not configured.' });
+      return;
+    }
+
+    const update = req.body as {
+      callback_query?: {
+        id?: string;
+        from?: { id?: number | string };
+        data?: string;
+        message?: {
+          message_id?: number;
+          text?: string;
+          chat?: { id?: number | string };
+        };
+      };
+      message?: {
+        chat?: { id?: number | string; type?: string };
+        from?: {
+          id?: number | string;
+          first_name?: string;
+          last_name?: string;
+          username?: string;
+        };
+        text?: string;
+        contact?: {
+          phone_number?: string;
+          user_id?: number | string;
+        };
+      };
+    };
+
+    try {
+      const meta = await ensureTables(sql);
+
+      // 1) Handle Admin Inline Callback Queries (approve_dev_<id> / reject_dev_<id>)
+      if (update?.callback_query) {
+        const cb = update.callback_query;
+        const cbId = String(cb.id || '');
+        const clickerId = String(cb.from?.id ?? '').trim();
+        const cbData = String(cb.data || '').trim();
+
+        if (clickerId !== SUPER_ADMIN_TELEGRAM_ID) {
+          if (cbId) {
+            await callDevsBotApi(botToken, 'answerCallbackQuery', {
+              callback_query_id: cbId,
+              text: 'Faqat Super Admin uchun ruxsat.',
+              show_alert: true,
+            });
+          }
+          res.json({ ok: true });
+          return;
+        }
+
+        const match = cbData.match(/^(approve_dev_|reject_dev_)([a-zA-Z0-9_-]{1,64})$/);
+        if (!match) {
+          if (cbId) {
+            await callDevsBotApi(botToken, 'answerCallbackQuery', {
+              callback_query_id: cbId,
+              text: 'Noma’lum amal.',
+            });
+          }
+          res.json({ ok: true });
+          return;
+        }
+
+        const isApprove = match[1] === 'approve_dev_';
+        const targetId = match[2];
+        const nextRole = isApprove ? 'developer' : 'rejected';
+        const nextStatus = isApprove ? 'approved' : 'rejected';
+        const now = new Date().toISOString();
+
+        const updatedRows = (await sql.query(
+          `UPDATE waney_users
+           SET role = $1, status = $2, updated_at = $3
+           WHERE telegram_id::text = $4 OR id::text = $4
+           RETURNING ${WANEY_USERS_SELECT_COLUMNS}`,
+          [nextRole, nextStatus, now, targetId]
+        )) as Array<Record<string, unknown>>;
+
+        const applicant = updatedRows[0];
+        const applicantChatId = String(
+          applicant?.telegram_id ?? ( /^\d{4,20}$/.test(targetId) ? targetId : '' )
+        ).trim();
+
+        if (cbId) {
+          await callDevsBotApi(botToken, 'answerCallbackQuery', {
+            callback_query_id: cbId,
+            text: isApprove ? '✅ Tasdiqlandi!' : '❌ Rad etildi.',
+          });
+        }
+
+        const msgChatId = cb.message?.chat?.id;
+        const msgId = cb.message?.message_id;
+        if (msgChatId && msgId) {
+          const originalText = String(cb.message?.text || '').trim();
+          const statusStamp = isApprove
+            ? '✅ Tasdiqlandi'
+            : '❌ Rad etildi';
+          const editedText = `${escapeTelegramHtml(originalText)}\n\n<b>Holat:</b> ${statusStamp}`;
+          await callDevsBotApi(botToken, 'editMessageText', {
+            chat_id: msgChatId,
+            message_id: msgId,
+            text: editedText,
+            parse_mode: 'HTML',
+            reply_markup: { inline_keyboard: [] },
+          });
+        }
+
+        if (applicantChatId) {
+          if (isApprove) {
+            await callDevsBotApi(botToken, 'sendMessage', {
+              chat_id: applicantChatId,
+              parse_mode: 'HTML',
+              text: [
+                '🎉 <b>Tabriklaymiz! Arizangiz tasdiqlandi!</b>',
+                '',
+                'Siz endi <b>Waney &amp; Co Store</b> platformasining rasmiy tasdiqlangan dasturchisisiz.',
+                'Quyidagi tugma orqali do‘konni ochib, <b>Profil</b> bo‘limidan ilova, o‘yin, sayt yoki Telegram botlaringizni bepul joylashingiz mumkin.',
+                '',
+                '<i>Powered by Waney &amp; Co</i>',
+              ].join('\n'),
+              reply_markup: {
+                inline_keyboard: [
+                  [
+                    {
+                      text: '🚀 Waney & Co Store’ni ochish',
+                      url: STORE_PUBLIC_URL,
+                    },
+                  ],
+                ],
+              },
+            });
+          } else {
+            await callDevsBotApi(botToken, 'sendMessage', {
+              chat_id: applicantChatId,
+              parse_mode: 'HTML',
+              text: [
+                'Hurmatli dasturchi,',
+                '',
+                'Afsuski, sizning Waney &amp; Co Developers arizangiz hozircha tasdiqlanmadi.',
+                'Loyihalaringiz va portfolio havolalaringizni boyitib, istalgan vaqtda /start buyrug‘i orqali qaytadan ariza topshirishingiz mumkin.',
+                '',
+                '<i>Powered by Waney &amp; Co</i>',
+              ].join('\n'),
+            });
+          }
+        }
+
+        res.json({ ok: true });
+        return;
+      }
+
+      // 2) Handle Applicant Messages (/start -> Phone Contact -> Skills & Portfolio)
+      const message = update?.message;
+      if (!message || !message.from || !message.chat?.id) {
+        res.json({ ok: true });
+        return;
+      }
+
+      if (message.chat.type && message.chat.type !== 'private') {
+        res.json({ ok: true });
+        return;
+      }
+
+      const tgId = toDigitsOrDefault(message.from.id, '');
+      const chatId = message.chat.id;
+      if (!tgId) {
+        res.json({ ok: true });
+        return;
+      }
+
+      const fullName =
+        [message.from.first_name, message.from.last_name]
+          .filter(Boolean)
+          .join(' ')
+          .trim() || 'Developer';
+      const username = message.from.username
+        ? `@${String(message.from.username).replace(/^@+/, '')}`
+        : '';
+      const text = typeof message.text === 'string' ? message.text.trim() : '';
+
+      // /start command: greet & begin Step 1 (Share Phone Number)
+      if (text === '/start' || text.startsWith('/start ')) {
+        const existingRows = (await sql.query(
+          `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+           FROM waney_users
+           WHERE telegram_id::text = $1
+           LIMIT 1`,
+          [tgId]
+        )) as Array<Record<string, unknown>>;
+        const existing = existingRows[0];
+
+        if (
+          existing &&
+          (existing.role === 'developer' || existing.status === 'approved')
+        ) {
+          await callDevsBotApi(botToken, 'sendMessage', {
+            chat_id: chatId,
+            parse_mode: 'HTML',
+            text: [
+              `Assalomu alaykum, <b>${escapeTelegramHtml(fullName)}</b>!`,
+              '',
+              'Siz allaqachon <b>Waney &amp; Co Store</b>’ning tasdiqlangan dasturchisisiz. ✅',
+              'Ilova va botlaringizni joylash uchun do‘konning <b>Profil</b> bo‘limiga o‘ting.',
+              '',
+              '<i>Powered by Waney &amp; Co</i>',
+            ].join('\n'),
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: '🚀 Waney & Co Store’ni ochish',
+                    url: STORE_PUBLIC_URL,
+                  },
+                ],
+              ],
+            },
+          });
+          res.json({ ok: true });
+          return;
+        }
+
+        await upsertBotUserFields(sql, meta, tgId, {
+          full_name: fullName,
+          studio_name: fullName,
+          telegram_username: username,
+          role: 'draft_phone',
+          status: 'pending',
+        });
+
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'HTML',
+          text: [
+            `Assalomu alaykum, <b>${escapeTelegramHtml(fullName)}</b>!`,
+            '',
+            '<b>Waney &amp; Co Developers Application Bot</b> ga xush kelibsiz.',
+            'Bu yerda siz Waney &amp; Co Store platformasiga bepul ilova, o‘yin, sayt va Telegram botlarni joylash uchun dasturchi sifatida ro‘yxatdan o‘tishingiz mumkin.',
+            '',
+            '<b>1-qadam (1/2):</b> Davom etish uchun pastdagi tugma orqali telefon raqamingizni ulashing.',
+            '',
+            '<i>Powered by Waney &amp; Co</i>',
+          ].join('\n'),
+          reply_markup: {
+            keyboard: [
+              [
+                {
+                  text: '📱 Telefon raqamni ulashish',
+                  request_contact: true,
+                },
+              ],
+            ],
+            resize_keyboard: true,
+            one_time_keyboard: true,
+          },
+        });
+
+        res.json({ ok: true });
+        return;
+      }
+
+      // Step 1 completion: Phone Contact shared
+      if (message.contact?.phone_number) {
+        if (
+          message.contact.user_id &&
+          String(message.contact.user_id) !== tgId
+        ) {
+          await callDevsBotApi(botToken, 'sendMessage', {
+            chat_id: chatId,
+            text: 'Iltimos, faqat o‘zingizning telefon raqamingizni ulashing.',
+          });
+          res.json({ ok: true });
+          return;
+        }
+
+        const rawPhone = String(message.contact.phone_number).trim();
+        const normalizedPhone = rawPhone.startsWith('+')
+          ? rawPhone
+          : `+${rawPhone}`;
+
+        await upsertBotUserFields(sql, meta, tgId, {
+          full_name: fullName,
+          studio_name: fullName,
+          telegram_username: username,
+          phone_number: normalizedPhone,
+          role: 'draft_skills',
+          status: 'pending',
+        });
+
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'HTML',
+          text: [
+            `✅ Telefon raqamingiz qabul qilindi: <code>${escapeTelegramHtml(normalizedPhone)}</code>`,
+            '',
+            '<b>2-qadam (2/2):</b> Endi o‘z yo‘nalishingiz (Frontend, Backend, Mobile, Design, AI va h.k.) hamda portfolio / GitHub / loyiha havolalaringizni bitta xabarda yuboring.',
+            '',
+            '<i>Masalan: Fullstack (React, Node.js, PostgreSQL). GitHub: https://github.com/username</i>',
+          ].join('\n'),
+          reply_markup: {
+            remove_keyboard: true,
+          },
+        });
+
+        res.json({ ok: true });
+        return;
+      }
+
+      // Check current applicant step from waney_users
+      const currentRows = (await sql.query(
+        `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+         FROM waney_users
+         WHERE telegram_id::text = $1
+         LIMIT 1`,
+        [tgId]
+      )) as Array<Record<string, unknown>>;
+      const currentUser = currentRows[0];
+
+      if (!currentUser) {
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          text: 'Ariza topshirishni boshlash uchun /start buyrug‘ini yuboring.',
+        });
+        res.json({ ok: true });
+        return;
+      }
+
+      const currentRole = String(currentUser.role || '');
+
+      if (currentRole === 'draft_phone') {
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          text: 'Iltimos, avval pastdagi «📱 Telefon raqamni ulashish» tugmasi orqali telefon raqamingizni yuboring.',
+          reply_markup: {
+            keyboard: [
+              [
+                {
+                  text: '📱 Telefon raqamni ulashish',
+                  request_contact: true,
+                },
+              ],
+            ],
+            resize_keyboard: true,
+            one_time_keyboard: true,
+          },
+        });
+        res.json({ ok: true });
+        return;
+      }
+
+      // Step 2 completion: Skills / Stack & Portfolio Links
+      if (currentRole === 'draft_skills') {
+        if (!text || text.startsWith('/') || text.length < 5) {
+          await callDevsBotApi(botToken, 'sendMessage', {
+            chat_id: chatId,
+            text: 'Iltimos, ko‘nikmalaringiz (stack) va loyiha / portfolio havolalaringizni oddiy matn ko‘rinishida batafsil yuboring.',
+          });
+          res.json({ ok: true });
+          return;
+        }
+
+        const savedUser = await upsertBotUserFields(sql, meta, tgId, {
+          full_name: fullName,
+          studio_name: String(currentUser.studio_name || '').trim() || fullName,
+          telegram_username: username || String(currentUser.telegram_username || ''),
+          bio: text,
+          role: 'pending_dev',
+          status: 'pending',
+        });
+
+        const phoneDisplay = String(
+          savedUser?.phone_number || currentUser.phone_number || 'Kiritilmagan'
+        );
+        const usernameDisplay =
+          username || String(savedUser?.telegram_username || '') || 'Yo‘q';
+
+        // Confirm submission to applicant
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'HTML',
+          text: [
+            '✅ <b>Arizangiz muvaffaqiyatli yuborildi!</b>',
+            '',
+            'Ma’lumotlaringiz Super Admin ko‘rib chiqishi uchun yuborildi. Tasdiqlangach sizga darhol xabar beramiz.',
+            '',
+            '<i>Powered by Waney &amp; Co</i>',
+          ].join('\n'),
+          reply_markup: { remove_keyboard: true },
+        });
+
+        // Forward full application card to Super Admin (8764505239)
+        const adminCard = [
+          '🆕 <b>Yangi Developer Arizasi</b>',
+          '',
+          `👤 <b>Ism:</b> ${escapeTelegramHtml(fullName)}`,
+          `✈️ <b>Username:</b> ${escapeTelegramHtml(usernameDisplay)}`,
+          `📞 <b>Telefon:</b> <code>${escapeTelegramHtml(phoneDisplay)}</code>`,
+          `🆔 <b>Telegram ID:</b> <code>${escapeTelegramHtml(tgId)}</code>`,
+          '',
+          `💻 <b>Skills / Portfolio:</b>\n${escapeTelegramHtml(text)}`,
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n');
+
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: SUPER_ADMIN_TELEGRAM_ID,
+          parse_mode: 'HTML',
+          text: adminCard,
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: '✅ Tasdiqlash',
+                  callback_data: `approve_dev_${tgId}`,
+                },
+                {
+                  text: '❌ Rad etish',
+                  callback_data: `reject_dev_${tgId}`,
+                },
+              ],
+            ],
+          },
+        });
+
+        res.json({ ok: true });
+        return;
+      }
+
+      if (currentRole === 'pending_dev' || currentUser.status === 'pending') {
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          text: '⏳ Sizning arizangiz ko‘rib chiqilmoqda. Tasdiqlangach sizga xabar beramiz.\n\nPowered by Waney & Co',
+        });
+        res.json({ ok: true });
+        return;
+      }
+
+      if (currentRole === 'developer' || currentUser.status === 'approved') {
+        await callDevsBotApi(botToken, 'sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'HTML',
+          text: 'Siz tasdiqlangan dasturchisiz! Do‘konni ochib mahsulotlaringizni joylashingiz mumkin.\n\n<i>Powered by Waney &amp; Co</i>',
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: '🚀 Waney & Co Store’ni ochish',
+                  url: STORE_PUBLIC_URL,
+                },
+              ],
+            ],
+          },
+        });
+        res.json({ ok: true });
+        return;
+      }
+
+      await callDevsBotApi(botToken, 'sendMessage', {
+        chat_id: chatId,
+        text: 'Yangi ariza topshirish uchun /start buyrug‘ini yuboring.',
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[POST /api/devs-bot/webhook]', getErrorMessage(err));
+      res.status(500).json({ ok: false, error: getErrorMessage(err) });
     }
   });
 
