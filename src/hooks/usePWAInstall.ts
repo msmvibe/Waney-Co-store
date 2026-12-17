@@ -8,6 +8,7 @@ export interface BeforeInstallPromptEvent extends Event {
 export type ClientOS = 'windows' | 'macos' | 'android' | 'ios';
 
 const DISMISS_STORAGE_KEY = 'waney_pwa_banner_dismissed_v1';
+const AUTO_PROMPT_SESSION_KEY = 'waney_pwa_auto_prompted_v1';
 
 let capturedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 
@@ -46,6 +47,24 @@ function readDismissed(): boolean {
   }
 }
 
+function readAutoPromptAttempted(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(AUTO_PROMPT_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markAutoPromptAttempted(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(AUTO_PROMPT_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(() => capturedDeferredPrompt);
@@ -54,11 +73,13 @@ export function usePWAInstall() {
   const [isDismissed, setIsDismissed] = useState<boolean>(readDismissed);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    const checkStandalone = () =>
+      mediaQuery.matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone ===
         true;
-    setIsInstalled(isStandalone);
+
+    setIsInstalled(checkStandalone());
     setDetectedOS(detectClientOS());
 
     if (capturedDeferredPrompt) {
@@ -78,8 +99,13 @@ export function usePWAInstall() {
       setDeferredPrompt(null);
     };
 
+    const handleDisplayModeChange = () => {
+      setIsInstalled(checkStandalone());
+    };
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
+    mediaQuery.addEventListener('change', handleDisplayModeChange);
 
     return () => {
       window.removeEventListener(
@@ -87,22 +113,61 @@ export function usePWAInstall() {
         handleBeforeInstallPrompt
       );
       window.removeEventListener('appinstalled', handleAppInstalled);
+      mediaQuery.removeEventListener('change', handleDisplayModeChange);
     };
   }, []);
 
   const install = useCallback(async (): Promise<boolean> => {
     const targetPrompt = deferredPrompt || capturedDeferredPrompt;
     if (!targetPrompt) return false;
-    await targetPrompt.prompt();
-    const { outcome } = await targetPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      capturedDeferredPrompt = null;
-      setDeferredPrompt(null);
-      return true;
+    markAutoPromptAttempted();
+    capturedDeferredPrompt = null;
+    setDeferredPrompt(null);
+    try {
+      await targetPrompt.prompt();
+      const { outcome } = await targetPrompt.userChoice;
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
     }
-    return false;
   }, [deferredPrompt]);
+
+  // Automatically trigger the native 1-click install prompt on the user's first tap/click when available
+  useEffect(() => {
+    const activePrompt = deferredPrompt || capturedDeferredPrompt;
+    if (
+      !activePrompt ||
+      isInstalled ||
+      detectedOS === 'ios' ||
+      readAutoPromptAttempted()
+    ) {
+      return;
+    }
+
+    const handleFirstInteraction = (e: MouseEvent) => {
+      if (
+        e.target instanceof Element &&
+        e.target.closest('[data-pwa-install-trigger="true"]')
+      ) {
+        return;
+      }
+      markAutoPromptAttempted();
+      void install();
+    };
+
+    window.addEventListener('click', handleFirstInteraction, {
+      once: true,
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener('click', handleFirstInteraction);
+    };
+  }, [deferredPrompt, isInstalled, detectedOS, install]);
 
   const dismiss = useCallback(() => {
     setIsDismissed(true);

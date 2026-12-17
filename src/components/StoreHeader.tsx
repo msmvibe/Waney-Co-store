@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import type { AppLanguage } from '../i18n/translations';
 import { BrandLogo } from './BrandLogo';
 
@@ -32,9 +32,6 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
   onDownloadClick,
   onOpenInstallModal,
 }) => {
-  const compactMobileLabel =
-    language === 'uz' ? 'Yuklash' : language === 'ru' ? 'Скачать' : 'Get App';
-
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E8EAED]">
       <div className="mx-auto max-w-[1320px] px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -46,12 +43,15 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
               {showDownloadButton && (
                 <button
                   type="button"
+                  data-pwa-install-trigger="true"
                   onClick={onDownloadClick}
-                  className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-[#01875F] hover:bg-[#017553] text-white text-[11px] sm:text-xs font-semibold tracking-tight shadow-2xs transition-colors whitespace-nowrap"
+                  aria-label={downloadLabel}
+                  className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-4 rounded-xl bg-[#01875F] hover:bg-[#017553] text-white text-[11px] sm:text-xs font-semibold tracking-tight shadow-[0_4px_14px_rgba(1,135,95,0.28)] hover:shadow-[0_6px_18px_rgba(1,135,95,0.36)] hover:-translate-y-0.5 transition-all whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sm:hidden">{compactMobileLabel}</span>
-                  <span className="hidden sm:inline">{downloadLabel}</span>
+                  <span aria-hidden="true" className="text-xs leading-none">
+                    📲
+                  </span>
+                  <span>Install App</span>
                 </button>
               )}
 
