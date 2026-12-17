@@ -337,46 +337,47 @@ export default function App() {
     return grouped;
   }, [approvedProducts]);
 
-  const handleAddProduct = (input: ProductInput) => {
-    const optimistic = localProductRepository.addProduct({
-      ...input,
-      source: input.source ?? 'official',
-      status: 'approved',
-    });
-    const tempId = optimistic[0]?.id;
-    setProducts(optimistic);
-    void submitDeveloperFreeProduct(
+  const handleAddProduct = async (
+    input: ProductInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await submitDeveloperFreeProduct(
       {
         ...input,
         source: input.source ?? 'official',
         status: 'approved',
       },
       SUPER_ADMIN_TELEGRAM_ID
-    ).then((res) => {
-      if (res.product) {
-        if (tempId && tempId !== res.product.id) {
-          setProducts(localProductRepository.deleteProduct(tempId));
-        } else {
-          setProducts(res.allProducts);
-        }
-      }
-    });
+    );
+    if (!res.product) {
+      return {
+        ok: false,
+        error: res.error || 'Mahsulotni saqlashda xatolik.',
+      };
+    }
+    setProducts(res.allProducts);
+    return { ok: true };
   };
 
-  const handleUpdateProduct = (id: string, input: ProductInput) => {
-    setProducts(localProductRepository.updateProduct(id, input));
-    void updateDeveloperFreeProduct(
+  const handleUpdateProduct = async (
+    id: string,
+    input: ProductInput
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await updateDeveloperFreeProduct(
       id,
       {
         ...input,
         status: input.status ?? 'approved',
       },
       SUPER_ADMIN_TELEGRAM_ID
-    ).then((res) => {
-      if (res.product) {
-        setProducts(res.allProducts);
-      }
-    });
+    );
+    if (!res.product) {
+      return {
+        ok: false,
+        error: res.error || 'Mahsulotni yangilashda xatolik.',
+      };
+    }
+    setProducts(res.allProducts);
+    return { ok: true };
   };
 
   const handleDeleteProduct = (id: string) => {

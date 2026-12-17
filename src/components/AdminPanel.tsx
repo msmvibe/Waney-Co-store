@@ -30,8 +30,11 @@ interface AdminPanelProps {
   reviews: ProductReview[];
   totalUsersCount: number;
   totalDownloadsCount: number;
-  onAddProduct: (input: ProductInput) => void;
-  onUpdateProduct: (id: string, input: ProductInput) => void;
+  onAddProduct: (input: ProductInput) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateProduct: (
+    id: string,
+    input: ProductInput
+  ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteProduct: (id: string) => void;
   onDeleteReview: (reviewId: string) => void;
   onToggleFeatured: (id: string) => void;
@@ -172,14 +175,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsEditorOpen(true);
   };
 
-  const handleSaveEditor = (payload: ProductInput, editingId: string | null) => {
-    if (editingId) {
-      onUpdateProduct(editingId, payload);
-    } else {
-      onAddProduct(payload);
+  const handleSaveEditor = async (
+    payload: ProductInput,
+    editingId: string | null
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const result = editingId
+      ? await onUpdateProduct(editingId, payload)
+      : await onAddProduct(payload);
+    if (!result.ok) {
+      return result;
     }
     setIsEditorOpen(false);
     setEditingProduct(null);
+    return { ok: true };
   };
 
   const handleSelectSection = (section: AdminSection) => {

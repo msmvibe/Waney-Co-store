@@ -26,7 +26,10 @@ import { AppIcon } from '../AppIcon';
 interface AdminProductEditorProps {
   editingProduct: StoreProduct | null;
   defaultCategory?: ProductCategory;
-  onSave: (input: ProductInput, editingId: string | null) => void;
+  onSave: (
+    input: ProductInput,
+    editingId: string | null
+  ) => Promise<{ ok: boolean; error?: string }>;
   onCancel: () => void;
 }
 
@@ -121,6 +124,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   const [isShotsDragging, setIsShotsDragging] = useState(false);
   const [isUploadingIcon, setIsUploadingIcon] = useState(false);
   const [isUploadingShot, setIsUploadingShot] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
   const parsedScreenshots = useMemo(
@@ -239,7 +243,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     setScreenshots((prev) => prev.filter((_, i) => i !== idxToRemove));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formState.title.trim()) {
       setFormError('Mahsulot nomini kiriting.');
@@ -276,7 +280,16 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       requirements: formState.requirements.trim() || activeConfig.defaultPlatform,
     };
 
-    onSave(payload, editingProduct ? editingProduct.id : null);
+    setIsSaving(true);
+    setFormError('');
+    try {
+      const result = await onSave(payload, editingProduct ? editingProduct.id : null);
+      if (!result.ok) {
+        setFormError(result.error || 'Mahsulotni saqlashda xatolik.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const previewTitle = formState.title.trim() || 'Yangi mahsulot nomi';
@@ -321,11 +334,17 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           </button>
           <button
             type="submit"
-            disabled={isUploadingIcon || isUploadingShot}
+            disabled={isSaving || isUploadingIcon || isUploadingShot}
             className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#01875F] hover:bg-[#01996B] text-xs sm:text-sm font-medium text-white transition-colors disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
-            <span>{editingProduct ? 'Saqlash' : 'Do‘konga qo‘shish'}</span>
+            <span>
+              {isSaving
+                ? 'Saqlanmoqda...'
+                : editingProduct
+                ? 'Saqlash'
+                : 'Do‘konga qo‘shish'}
+            </span>
           </button>
         </div>
       </div>

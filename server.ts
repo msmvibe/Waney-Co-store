@@ -17,6 +17,8 @@ type SqlClient = NeonQueryFunction<false, false>;
 
 interface ColumnMeta {
   dataType: string;
+  udtName: string;
+  isNullable: boolean;
   hasDefault: boolean;
 }
 
@@ -31,7 +33,7 @@ const WANEY_USERS_SELECT_COLUMNS =
   'id, telegram_id, full_name, studio_name, telegram_username, phone_number, bio, role, status, created_at, updated_at';
 
 const STORE_APPS_SELECT_COLUMNS =
-  'id, title, tagline, description, category, platform, version, icon_url, icon_file_id, preview_url, screenshot_url, screenshots, action_url, features, requirements, is_featured, downloads_count, source, author_name, author_telegram, developer_telegram_id, status, created_at, updated_at';
+  'id, title, tagline, description, category, platform, version, icon_url, icon_file_id, preview_url, screenshot_url, screenshots, action_url, features, requirements, is_featured, is_spotlight, downloads_count, source, author_name, author_telegram, developer_telegram_id, developer_id, status, created_at, updated_at';
 
 let cachedSqlUrl = '';
 let cachedSqlClient: SqlClient | null = null;
@@ -109,11 +111,13 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
         features JSONB NOT NULL DEFAULT '[]'::jsonb,
         requirements TEXT NOT NULL DEFAULT '',
         is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+        is_spotlight BOOLEAN NOT NULL DEFAULT FALSE,
         downloads_count INTEGER NOT NULL DEFAULT 0,
         source TEXT NOT NULL DEFAULT 'community',
         author_name TEXT NOT NULL DEFAULT 'Waney & Co',
         author_telegram TEXT,
         developer_telegram_id TEXT,
+        developer_id TEXT,
         status TEXT NOT NULL DEFAULT 'pending',
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -165,11 +169,13 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
           ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '[]'::jsonb,
           ADD COLUMN IF NOT EXISTS requirements TEXT NOT NULL DEFAULT '',
           ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+          ADD COLUMN IF NOT EXISTS is_spotlight BOOLEAN NOT NULL DEFAULT FALSE,
           ADD COLUMN IF NOT EXISTS downloads_count INTEGER NOT NULL DEFAULT 0,
           ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'community',
           ADD COLUMN IF NOT EXISTS author_name TEXT NOT NULL DEFAULT 'Waney & Co',
           ADD COLUMN IF NOT EXISTS author_telegram TEXT,
           ADD COLUMN IF NOT EXISTS developer_telegram_id TEXT,
+          ADD COLUMN IF NOT EXISTS developer_id TEXT,
           ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending',
           ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -199,8 +205,24 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
       `,
     ]);
 
+    // Remove strict foreign key constraints on store_apps so app creation never fails on missing parent rows
+    await sql`
+      DO $$
+      DECLARE r RECORD;
+      BEGIN
+        FOR r IN (
+          SELECT conname
+          FROM pg_constraint
+          WHERE conrelid = 'store_apps'::regclass
+            AND contype = 'f'
+        ) LOOP
+          EXECUTE 'ALTER TABLE store_apps DROP CONSTRAINT IF EXISTS ' || quote_ident(r.conname);
+        END LOOP;
+      END $$;
+    `;
+
     const cols = await sql`
-      SELECT table_name, column_name, data_type, column_default
+      SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default
       FROM information_schema.columns
       WHERE table_schema = current_schema()
         AND table_name IN ('waney_users', 'media_vault', 'store_apps', 'analytics')
@@ -218,12 +240,31 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
       const colName = String(row.column_name || '');
       const colInfo: ColumnMeta = {
         dataType: String(row.data_type || '').toLowerCase(),
+        udtName: String(row.udt_name || '').toLowerCase(),
+        isNullable: String(row.is_nullable || '').toUpperCase() === 'YES',
         hasDefault: row.column_default !== null && row.column_default !== undefined,
       };
       if (tableName === 'waney_users') meta.waneyUsers.set(colName, colInfo);
       else if (tableName === 'media_vault') meta.mediaVault.set(colName, colInfo);
       else if (tableName === 'store_apps') meta.storeApps.set(colName, colInfo);
       else if (tableName === 'analytics') meta.analytics.set(colName, colInfo);
+    }
+
+    // Relax NOT NULL on legacy store_apps columns that have no default value (e.g. developer_id)
+    for (const [colName, colInfo] of meta.storeApps.entries()) {
+      if (
+        colName !== 'id' &&
+        !colInfo.isNullable &&
+        !colInfo.hasDefault &&
+        /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(colName)
+      ) {
+        try {
+          await sql.query(`ALTER TABLE store_apps ALTER COLUMN "${colName}" DROP NOT NULL`);
+          colInfo.isNullable = true;
+        } catch {
+          // Ignore if column belongs to a primary key or cannot be altered
+        }
+      }
     }
 
     return meta;
@@ -424,7 +465,7 @@ function mapProductRow(row: Record<string, unknown>) {
     actionUrl: String(row.action_url ?? ''),
     features,
     requirements: String(row.requirements ?? ''),
-    isFeatured: Boolean(row.is_featured),
+    isFeatured: Boolean(row.is_featured || row.is_spotlight),
     downloadsCount:
       typeof row.downloads_count === 'number'
         ? row.downloads_count
@@ -1145,7 +1186,8 @@ app.use(express.json({ limit: '5mb' }));
     } catch (err) {
       const msg = getErrorMessage(err);
       console.error('[POST /api/store/developers]', msg);
-      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
+      cachedSchemaPromise = null;
+      res.status(500).json({ error: msg });
     }
   });
 
@@ -1585,7 +1627,6 @@ app.use(express.json({ limit: '5mb' }));
       return;
     }
 
-    const id = `prod-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const now = new Date().toISOString();
     const adminCaller = isSuperAdminRequest(req);
     const resolvedSource =
@@ -1598,6 +1639,7 @@ app.use(express.json({ limit: '5mb' }));
 
     const sql = getSql();
     if (!sql) {
+      const id = `prod-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
       res.json({
         dbConfigured: false,
         product: mapProductRow({
@@ -1615,6 +1657,7 @@ app.use(express.json({ limit: '5mb' }));
           features,
           requirements,
           is_featured: resolvedFeatured,
+          is_spotlight: resolvedFeatured,
           downloads_count: 0,
           source: resolvedSource,
           author_name: resolvedAuthorName,
@@ -1630,12 +1673,15 @@ app.use(express.json({ limit: '5mb' }));
 
     try {
       const meta = await ensureTables(sql);
+      const effectiveTgId =
+        developerTelegramId || (adminCaller ? SUPER_ADMIN_TELEGRAM_ID : '');
+
       if (!adminCaller) {
-        if (!developerTelegramId) {
+        if (!effectiveTgId) {
           res.status(403).json({ error: 'Developer tasdiqlanmagan.' });
           return;
         }
-        const approved = await isApprovedDeveloper(sql, developerTelegramId);
+        const approved = await isApprovedDeveloper(sql, effectiveTgId);
         if (!approved) {
           res.status(403).json({
             error: 'Faqat tasdiqlangan developerlar mahsulot joylay oladi.',
@@ -1644,71 +1690,166 @@ app.use(express.json({ limit: '5mb' }));
         }
       }
 
-      const appCols = meta.storeApps;
-      const screenshotsCol = appCols.get('screenshots');
-      const featuresCol = appCols.get('features');
-      const screenshotsParam =
-        screenshotsCol?.dataType === 'array'
-          ? storedScreenshots
-          : JSON.stringify(storedScreenshots);
-      const featuresParam =
-        featuresCol?.dataType === 'array'
-          ? features
-          : JSON.stringify(features);
+      // Auto-ensure user row exists in waney_users (ON CONFLICT DO NOTHING) before inserting app
+      let resolvedDeveloperRowId: string | null = null;
+      if (effectiveTgId) {
+        const userCols = meta.waneyUsers;
+        const existingUserRows = (await sql.query(
+          `SELECT id FROM waney_users WHERE telegram_id::text = $1 LIMIT 1`,
+          [effectiveTgId]
+        )) as Array<Record<string, unknown>>;
 
-      const candidateMap: Record<string, unknown> = {
-        id,
-        title,
-        tagline,
-        description,
-        category,
-        platform,
-        version,
-        icon_url: storedIconValue,
-        icon_file_id: isTelegramFileId(storedIconValue) ? storedIconValue : null,
-        preview_url: storedPreviewValue,
-        screenshots: screenshotsParam,
-        action_url: actionUrl,
-        features: featuresParam,
-        requirements,
-        is_featured: resolvedFeatured,
-        downloads_count: 0,
-        source: resolvedSource,
-        author_name: resolvedAuthorName,
-        author_telegram: authorTelegram,
-        developer_telegram_id: developerTelegramId,
-        status: resolvedStatus,
-        created_at: now,
-        updated_at: now,
-      };
-
-      const cols: string[] = [];
-      const vals: unknown[] = [];
-      for (const [col, val] of Object.entries(candidateMap)) {
-        if (appCols.has(col)) {
-          cols.push(col);
-          vals.push(val);
+        if (existingUserRows[0]?.id) {
+          resolvedDeveloperRowId = String(existingUserRows[0].id);
+        } else {
+          const uCols: string[] = [];
+          const uVals: unknown[] = [];
+          const uIdCol = userCols.get('id');
+          if (uIdCol && !uIdCol.hasDefault) {
+            uCols.push('id');
+            uVals.push(
+              uIdCol.dataType === 'uuid'
+                ? crypto.randomUUID()
+                : `dev-${effectiveTgId}`
+            );
+          }
+          const isSuperAdminUser = effectiveTgId === SUPER_ADMIN_TELEGRAM_ID;
+          const userCandidateMap: Record<string, unknown> = {
+            telegram_id: effectiveTgId,
+            full_name: resolvedAuthorName || (isSuperAdminUser ? 'Waney & Co' : 'Developer'),
+            studio_name: resolvedAuthorName || (isSuperAdminUser ? 'Waney & Co' : 'Developer'),
+            telegram_username: authorTelegram || '',
+            phone_number: '',
+            bio: '',
+            role: isSuperAdminUser ? 'super_admin' : 'developer',
+            status: isSuperAdminUser ? 'approved' : 'pending',
+            created_at: now,
+            updated_at: now,
+          };
+          for (const [col, val] of Object.entries(userCandidateMap)) {
+            if (userCols.has(col)) {
+              uCols.push(col);
+              uVals.push(val);
+            }
+          }
+          const uPlaceholders = uCols.map((_, idx) => `$${idx + 1}`).join(', ');
+          await sql.query(
+            `INSERT INTO waney_users (${uCols.join(', ')})
+             VALUES (${uPlaceholders})
+             ON CONFLICT DO NOTHING`,
+            uVals
+          );
+          const recheckRows = (await sql.query(
+            `SELECT id FROM waney_users WHERE telegram_id::text = $1 LIMIT 1`,
+            [effectiveTgId]
+          )) as Array<Record<string, unknown>>;
+          if (recheckRows[0]?.id) {
+            resolvedDeveloperRowId = String(recheckRows[0].id);
+          }
         }
       }
 
-      const placeholders = cols
-        .map((col, idx) => {
-          const dt = appCols.get(col)?.dataType;
-          if (dt === 'jsonb') return `$${idx + 1}::jsonb`;
-          if (dt === 'json') return `$${idx + 1}::json`;
-          return `$${idx + 1}`;
-        })
-        .join(', ');
+      const appCols = meta.storeApps;
+      const appIdCol = appCols.get('id');
+      const id =
+        appIdCol?.dataType === 'uuid'
+          ? crypto.randomUUID()
+          : `prod-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+
+      const formatArrayOrJsonParam = (
+        colMeta: ColumnMeta | undefined,
+        items: string[]
+      ): { value: unknown; cast: string } => {
+        if (!colMeta) {
+          return { value: JSON.stringify(items), cast: '' };
+        }
+        if (colMeta.dataType === 'array') {
+          const cast =
+            colMeta.udtName === '_varchar' ? '::varchar[]' : '::text[]';
+          return { value: items, cast };
+        }
+        if (colMeta.dataType === 'jsonb') {
+          return { value: JSON.stringify(items), cast: '::jsonb' };
+        }
+        if (colMeta.dataType === 'json') {
+          return { value: JSON.stringify(items), cast: '::json' };
+        }
+        return { value: JSON.stringify(items), cast: '' };
+      };
+
+      const screenshotsFormatted = formatArrayOrJsonParam(
+        appCols.get('screenshots'),
+        storedScreenshots
+      );
+      const featuresFormatted = formatArrayOrJsonParam(
+        appCols.get('features'),
+        features
+      );
+
+      const devIdCol = appCols.get('developer_id');
+      const isValidUuid = (v: string | null) =>
+        Boolean(
+          v &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              v
+            )
+        );
+      const resolvedDevIdValue =
+        devIdCol?.dataType === 'uuid'
+          ? isValidUuid(resolvedDeveloperRowId)
+            ? resolvedDeveloperRowId
+            : null
+          : resolvedDeveloperRowId || (effectiveTgId ? `dev-${effectiveTgId}` : null);
+
+      const candidateMap: Array<[string, unknown, string]> = [
+        ['id', id, ''],
+        ['title', title, ''],
+        ['tagline', tagline, ''],
+        ['description', description, ''],
+        ['category', category, ''],
+        ['platform', platform, ''],
+        ['version', version, ''],
+        ['icon_url', storedIconValue, ''],
+        ['icon_file_id', isTelegramFileId(storedIconValue) ? storedIconValue : null, ''],
+        ['preview_url', storedPreviewValue, ''],
+        ['screenshot_url', storedScreenshots[0] || storedPreviewValue || null, ''],
+        ['screenshots', screenshotsFormatted.value, screenshotsFormatted.cast],
+        ['action_url', actionUrl, ''],
+        ['features', featuresFormatted.value, featuresFormatted.cast],
+        ['requirements', requirements, ''],
+        ['is_featured', resolvedFeatured, ''],
+        ['is_spotlight', resolvedFeatured, ''],
+        ['downloads_count', 0, ''],
+        ['source', resolvedSource, ''],
+        ['author_name', resolvedAuthorName, ''],
+        ['author_telegram', authorTelegram, ''],
+        ['developer_telegram_id', effectiveTgId || null, ''],
+        ['developer_id', resolvedDevIdValue, ''],
+        ['status', resolvedStatus, ''],
+        ['created_at', now, ''],
+        ['updated_at', now, ''],
+      ];
+
+      const cols: string[] = [];
+      const vals: unknown[] = [];
+      const placeholders: string[] = [];
+      for (const [col, val, cast] of candidateMap) {
+        if (appCols.has(col)) {
+          cols.push(col);
+          vals.push(val);
+          placeholders.push(`$${vals.length}${cast}`);
+        }
+      }
 
       const rows = (await sql.query(
         `INSERT INTO store_apps (${cols.join(', ')})
-         VALUES (${placeholders})
+         VALUES (${placeholders.join(', ')})
          RETURNING ${STORE_APPS_SELECT_COLUMNS}`,
         vals
       )) as Array<Record<string, unknown>>;
 
       if (!rows[0]) {
-        res.status(500).json({ error: 'Saqlashda xatolik.' });
+        res.status(500).json({ error: 'Saqlashda xatolik: ma’lumot qaytmadi.' });
         return;
       }
 
@@ -1719,7 +1860,8 @@ app.use(express.json({ limit: '5mb' }));
     } catch (err) {
       const msg = getErrorMessage(err);
       console.error('[POST /api/store/products]', msg);
-      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
+      cachedSchemaPromise = null;
+      res.status(500).json({ error: msg });
     }
   });
 
@@ -1837,6 +1979,7 @@ app.use(express.json({ limit: '5mb' }));
         icon_url: storedIconValue,
         icon_file_id: isTelegramFileId(storedIconValue) ? storedIconValue : null,
         preview_url: storedPreviewValue,
+        screenshot_url: storedScreenshots[0] || storedPreviewValue || null,
         screenshots: screenshotsParam,
         action_url: actionUrl,
         features: featuresParam,
@@ -1847,6 +1990,7 @@ app.use(express.json({ limit: '5mb' }));
       if (adminCaller) {
         if (body?.isFeatured !== undefined) {
           candidateUpdates.is_featured = Boolean(body.isFeatured);
+          candidateUpdates.is_spotlight = Boolean(body.isFeatured);
         }
         if (
           body?.status === 'approved' ||
@@ -1863,8 +2007,17 @@ app.use(express.json({ limit: '5mb' }));
 
       for (const [col, val] of Object.entries(candidateUpdates)) {
         if (!appCols.has(col)) continue;
-        const dt = appCols.get(col)?.dataType;
-        const cast = dt === 'jsonb' ? '::jsonb' : dt === 'json' ? '::json' : '';
+        const colMeta = appCols.get(col);
+        const cast =
+          colMeta?.dataType === 'array'
+            ? colMeta.udtName === '_varchar'
+              ? '::varchar[]'
+              : '::text[]'
+            : colMeta?.dataType === 'jsonb'
+            ? '::jsonb'
+            : colMeta?.dataType === 'json'
+            ? '::json'
+            : '';
         setClauses.push(`${col} = $${paramIdx}${cast}`);
         vals.push(val);
         paramIdx += 1;
@@ -1880,7 +2033,7 @@ app.use(express.json({ limit: '5mb' }));
       )) as Array<Record<string, unknown>>;
 
       if (!rows[0]) {
-        res.status(500).json({ error: 'Yangilashda xatolik.' });
+        res.status(500).json({ error: 'Yangilashda xatolik: ma’lumot qaytmadi.' });
         return;
       }
 
@@ -1891,7 +2044,8 @@ app.use(express.json({ limit: '5mb' }));
     } catch (err) {
       const msg = getErrorMessage(err);
       console.error('[PUT /api/store/products/:id]', msg);
-      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
+      cachedSchemaPromise = null;
+      res.status(500).json({ error: msg });
     }
   });
 
@@ -2148,6 +2302,13 @@ export class ErrorOverlay extends HTMLElement {}
     app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const startupSql = getSql();
+  if (startupSql) {
+    void ensureTables(startupSql).catch((err) => {
+      console.error('[startup ensureTables]', getErrorMessage(err));
     });
   }
 

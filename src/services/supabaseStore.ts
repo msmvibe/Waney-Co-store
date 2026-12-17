@@ -226,22 +226,33 @@ export async function submitDeveloperApplication(
       headers: buildAuthHeaders(input.telegramId),
       body: JSON.stringify(input),
     });
-    const data = (await res.json()) as {
+    const rawText = await res.text();
+    let data: {
       dbConfigured?: boolean;
       developer?: StoreDeveloper;
       error?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      // Non-JSON response body
+    }
 
     if (!res.ok) {
-      return { developer: null, error: data.error || 'Ariza yuborilmadi.' };
+      return {
+        developer: null,
+        error: data.error || rawText || `Server xatosi (${res.status})`,
+      };
     }
 
     if (data.developer) {
       upsertLocalDeveloper(data.developer);
       return { developer: data.developer };
     }
-  } catch {
-    // Offline fallback below
+  } catch (err) {
+    if (err instanceof Error && err.message) {
+      return { developer: null, error: err.message };
+    }
   }
 
   const fallbackDev: StoreDeveloper = {
@@ -467,17 +478,23 @@ export async function submitDeveloperFreeProduct(
       headers: buildAuthHeaders(developerTelegramId),
       body: JSON.stringify(payload),
     });
-    const data = (await res.json()) as {
+    const rawText = await res.text();
+    let data: {
       dbConfigured?: boolean;
       product?: StoreProduct;
       error?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      // Non-JSON response body
+    }
 
     if (!res.ok) {
       return {
         product: null,
         allProducts: localProductRepository.listProducts(),
-        error: data.error || 'Mahsulotni yuborishda xatolik.',
+        error: data.error || rawText || `Server xatosi (${res.status})`,
       };
     }
 
@@ -488,8 +505,12 @@ export async function submitDeveloperFreeProduct(
       localProductRepository.saveProducts(next);
       return { product: data.product, allProducts: next };
     }
-  } catch {
-    // Fallback to localStorage persistence
+  } catch (err) {
+    return {
+      product: null,
+      allProducts: localProductRepository.listProducts(),
+      error: err instanceof Error ? err.message : 'Tarmoq xatosi.',
+    };
   }
 
   const next = localProductRepository.addProduct(payload);
@@ -524,17 +545,23 @@ export async function updateDeveloperFreeProduct(
         body: JSON.stringify(payload),
       }
     );
-    const data = (await res.json()) as {
+    const rawText = await res.text();
+    let data: {
       dbConfigured?: boolean;
       product?: StoreProduct;
       error?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      // Non-JSON response body
+    }
 
     if (!res.ok) {
       return {
         product: null,
         allProducts: localProductRepository.listProducts(),
-        error: data.error || 'Mahsulotni yangilashda xatolik.',
+        error: data.error || rawText || `Server xatosi (${res.status})`,
       };
     }
 
@@ -547,8 +574,12 @@ export async function updateDeveloperFreeProduct(
       localProductRepository.saveProducts(next);
       return { product: data.product, allProducts: next };
     }
-  } catch {
-    // Fallback to localStorage persistence
+  } catch (err) {
+    return {
+      product: null,
+      allProducts: localProductRepository.listProducts(),
+      error: err instanceof Error ? err.message : 'Tarmoq xatosi.',
+    };
   }
 
   const next = localProductRepository.updateProduct(productId, payload);
