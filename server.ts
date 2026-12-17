@@ -154,6 +154,14 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
       )
     `;
 
+    await sql`
+      CREATE TABLE IF NOT EXISTS store_settings (
+        key TEXT PRIMARY KEY,
+        value JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
     await Promise.all([
       sql`
         ALTER TABLE waney_users
@@ -2293,6 +2301,100 @@ app.use(express.json({ limit: '5mb' }));
       }
     }
   );
+
+  let memoryStoreLinks = {
+    androidApkUrl: '',
+    windowsInstallerUrl: '',
+    macosInstallerUrl: '',
+  };
+
+  const sanitizeOptionalInstallerUrl = (raw: unknown): string => {
+    const val = String(raw ?? '').trim();
+    if (!val) return '';
+    return /^https?:\/\/[^\s]+$/i.test(val) ? val : '';
+  };
+
+  app.get('/api/store/app-links', async (_req: Request, res: Response) => {
+    const sql = getSql();
+    if (!sql) {
+      res.json({ dbConfigured: false, links: memoryStoreLinks });
+      return;
+    }
+    try {
+      await ensureTables(sql);
+      const rows = (await sql`
+        SELECT value FROM store_settings
+        WHERE key = 'store_app_download_links'
+        LIMIT 1
+      `) as Array<Record<string, unknown>>;
+
+      const rawVal = (rows[0]?.value as Record<string, unknown> | undefined) ?? {};
+      const links = {
+        androidApkUrl: sanitizeOptionalInstallerUrl(rawVal.androidApkUrl),
+        windowsInstallerUrl: sanitizeOptionalInstallerUrl(
+          rawVal.windowsInstallerUrl
+        ),
+        macosInstallerUrl: sanitizeOptionalInstallerUrl(rawVal.macosInstallerUrl),
+      };
+      memoryStoreLinks = links;
+      res.json({ dbConfigured: true, links });
+    } catch (err) {
+      console.error('[GET /api/store/app-links]', getErrorMessage(err));
+      res.json({ dbConfigured: false, links: memoryStoreLinks });
+    }
+  });
+
+  app.put('/api/store/app-links', async (req: Request, res: Response) => {
+    if (!verifySameOrigin(req) || !isSuperAdminRequest(req)) {
+      res.status(403).json({ error: 'Faqat Super Admin uchun ruxsat.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown> | undefined;
+    const rawAndroid = String(body?.androidApkUrl ?? '').trim();
+    const rawWindows = String(body?.windowsInstallerUrl ?? '').trim();
+    const rawMacos = String(body?.macosInstallerUrl ?? '').trim();
+
+    if (
+      (rawAndroid && !/^https?:\/\/[^\s]+$/i.test(rawAndroid)) ||
+      (rawWindows && !/^https?:\/\/[^\s]+$/i.test(rawWindows)) ||
+      (rawMacos && !/^https?:\/\/[^\s]+$/i.test(rawMacos))
+    ) {
+      res.status(400).json({
+        error: 'To‘g‘ri https:// yuklab olish havolasini kiriting.',
+      });
+      return;
+    }
+
+    const nextLinks = {
+      androidApkUrl: rawAndroid,
+      windowsInstallerUrl: rawWindows,
+      macosInstallerUrl: rawMacos,
+    };
+    memoryStoreLinks = nextLinks;
+
+    const sql = getSql();
+    if (!sql) {
+      res.json({ dbConfigured: false, links: nextLinks });
+      return;
+    }
+
+    try {
+      await ensureTables(sql);
+      const now = new Date().toISOString();
+      await sql.query(
+        `INSERT INTO store_settings (key, value, updated_at)
+         VALUES ($1, $2::jsonb, $3)
+         ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = $3`,
+        ['store_app_download_links', JSON.stringify(nextLinks), now]
+      );
+      res.json({ dbConfigured: true, links: nextLinks });
+    } catch (err) {
+      const msg = getErrorMessage(err);
+      console.error('[PUT /api/store/app-links]', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
 
 async function startServer(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {

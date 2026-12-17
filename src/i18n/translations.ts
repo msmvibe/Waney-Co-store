@@ -138,6 +138,27 @@ export interface Translations {
   closeLightboxAria: string;
   orAddViaUrlToggle: string;
   chooseImagesDeviceHint: string;
+  // Universal Download App Header & Modal
+  downloadAppButton: string;
+  installModalTitle: string;
+  installModalSubtitle: string;
+  installNowButton: string;
+  alreadyInstalledTitle: string;
+  alreadyInstalledHint: string;
+  browserFallbackHeading: string;
+  windowsFallbackSteps: string;
+  macosFallbackSteps: string;
+  androidFallbackSteps: string;
+  iosVisualStep1: string;
+  iosVisualStep2: string;
+  iosVisualStep3: string;
+  downloadDirectApkButton: string;
+  downloadDirectWindowsButton: string;
+  downloadDirectMacosButton: string;
+  adminDirectLinksHeading: string;
+  adminDirectLinksSave: string;
+  adminDirectLinksSaved: string;
+  moreInstallOptionsAria: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -280,6 +301,30 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     closeLightboxAria: 'Ko‘rishni yopish',
     orAddViaUrlToggle: 'Yoki havola (URL) orqali qo‘shish',
     chooseImagesDeviceHint: 'Telefon yoki kompyuterdan 3 tagacha rasm tanlang',
+    downloadAppButton: 'Ilovani yuklash',
+    installModalTitle: 'Waney & Co Store’ni o‘rnatish',
+    installModalSubtitle: 'Qurilmangizga 1 bosishda bepul ilova sifatida o‘rnating',
+    installNowButton: 'Hozir o‘rnatish',
+    alreadyInstalledTitle: 'Ilova allaqachon o‘rnatilgan',
+    alreadyInstalledHint:
+      'Waney & Co Store qurilmangizda mustaqil ilova sifatida ishlamoqda yoki o‘rnatilgan.',
+    browserFallbackHeading: 'Brauzer orqali qo‘lda o‘rnatish',
+    windowsFallbackSteps:
+      'Chrome yoki Edge brauzerining manzil satridagi o‘rnatish belgisini (⊕) bosing yoki menyudan «Ilovani o‘rnatish»ni tanlang.',
+    macosFallbackSteps:
+      'Chrome/Edge manzil satridagi o‘rnatish belgisini bosing, yoki Safari’da File → Add to Dock ni tanlang.',
+    androidFallbackSteps:
+      'Chrome menyusini (⋮) oching va «Ilovani o‘rnatish» yoki «Bosh ekranga qo‘shish»ni bosing.',
+    iosVisualStep1: 'Safari pastki panelidagi Share (Ulashish) tugmasini bosing',
+    iosVisualStep2: 'Ro‘yxatdan «Add to Home Screen» bandini tanlang',
+    iosVisualStep3: 'Yuqori o‘ng burchakdagi «Add» tugmasini bosing',
+    downloadDirectApkButton: 'To‘g‘ridan-to‘g‘ri APK yuklash (.apk)',
+    downloadDirectWindowsButton: 'Windows o‘rnatgichni yuklash (.exe / .msix)',
+    downloadDirectMacosButton: 'macOS o‘rnatgichni yuklash (.dmg)',
+    adminDirectLinksHeading: 'Super Admin: To‘g‘ridan-to‘g‘ri fayl havolalari (.apk / .exe / .msix)',
+    adminDirectLinksSave: 'Havolalarni saqlash',
+    adminDirectLinksSaved: 'Havolalar saqlandi',
+    moreInstallOptionsAria: 'Barcha platformalar uchun o‘rnatish oynasi',
   },
   ru: {
     allTab: 'Все',
@@ -419,6 +464,30 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     closeLightboxAria: 'Закрыть просмотр',
     orAddViaUrlToggle: 'Или добавить по ссылке (URL)',
     chooseImagesDeviceHint: 'Выберите до 3 изображений с телефона или компьютера',
+    downloadAppButton: 'Скачать приложение',
+    installModalTitle: 'Установить Waney & Co Store',
+    installModalSubtitle: 'Установите на устройство в 1 клик как нативное приложение',
+    installNowButton: 'Установить сейчас',
+    alreadyInstalledTitle: 'Приложение уже установлено',
+    alreadyInstalledHint:
+      'Waney & Co Store уже установлен или запущен как отдельное приложение.',
+    browserFallbackHeading: 'Ручная установка через браузер',
+    windowsFallbackSteps:
+      'Нажмите значок установки (⊕) в адресной строке Chrome или Edge, либо откройте меню браузера → «Установить приложение».',
+    macosFallbackSteps:
+      'Нажмите значок установки в адресной строке Chrome/Edge или в Safari выберите «Файл» → «Добавить в Dock».',
+    androidFallbackSteps:
+      'Откройте меню Chrome (⋮) и выберите «Установить приложение» или «Добавить на гл. экран».',
+    iosVisualStep1: 'Нажмите кнопку «Поделиться» (Share) в нижней панели Safari',
+    iosVisualStep2: 'Прокрутите вниз и выберите «На экран „Домой“»',
+    iosVisualStep3: 'Нажмите «Добавить» в правом верхнем углу',
+    downloadDirectApkButton: 'Скачать прямой APK (.apk)',
+    downloadDirectWindowsButton: 'Скачать установщик Windows (.exe / .msix)',
+    downloadDirectMacosButton: 'Скачать установщик macOS (.dmg)',
+    adminDirectLinksHeading: 'Super Admin: Прямые ссылки на файлы (.apk / .exe / .msix)',
+    adminDirectLinksSave: 'Сохранить ссылки',
+    adminDirectLinksSaved: 'Ссылки сохранены',
+    moreInstallOptionsAria: 'Открыть окно установки для всех платформ',
   },
   en: {
     allTab: 'All',
@@ -558,5 +627,29 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
     closeLightboxAria: 'Close preview',
     orAddViaUrlToggle: 'Or add via URL',
     chooseImagesDeviceHint: 'Select up to 3 images from your phone or computer',
+    downloadAppButton: 'Download App',
+    installModalTitle: 'Install Waney & Co Store',
+    installModalSubtitle: 'Get 1-click native app access on your device',
+    installNowButton: 'Install Now',
+    alreadyInstalledTitle: 'App is already installed',
+    alreadyInstalledHint:
+      'Waney & Co Store is already installed or running in standalone mode.',
+    browserFallbackHeading: 'Manual browser installation',
+    windowsFallbackSteps:
+      'Click the install icon (⊕) in the Chrome or Edge address bar, or open the browser menu → “Install Waney & Co Store”.',
+    macosFallbackSteps:
+      'Click the install icon in Chrome/Edge address bar, or in Safari choose File → Add to Dock.',
+    androidFallbackSteps:
+      'Open the Chrome menu (⋮) and tap “Install app” or “Add to Home screen”.',
+    iosVisualStep1: 'Tap the Share icon in the Safari toolbar',
+    iosVisualStep2: 'Scroll down and tap “Add to Home Screen”',
+    iosVisualStep3: 'Tap “Add” in the top-right corner',
+    downloadDirectApkButton: 'Download Direct APK (.apk)',
+    downloadDirectWindowsButton: 'Download Windows Installer (.exe / .msix)',
+    downloadDirectMacosButton: 'Download macOS Installer (.dmg)',
+    adminDirectLinksHeading: 'Super Admin: Direct Installer Links (.apk / .exe / .msix)',
+    adminDirectLinksSave: 'Save Links',
+    adminDirectLinksSaved: 'Links saved',
+    moreInstallOptionsAria: 'Open install options for all platforms',
   },
 };

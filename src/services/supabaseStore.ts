@@ -701,3 +701,109 @@ export async function moderateSubmittedProduct(
 
   return next;
 }
+
+export interface StoreDownloadLinks {
+  androidApkUrl: string;
+  windowsInstallerUrl: string;
+  macosInstallerUrl: string;
+}
+
+const STORE_LINKS_STORAGE_KEY = 'waney_store_download_links_v1';
+
+const EMPTY_DOWNLOAD_LINKS: StoreDownloadLinks = {
+  androidApkUrl: '',
+  windowsInstallerUrl: '',
+  macosInstallerUrl: '',
+};
+
+function readLocalDownloadLinks(): StoreDownloadLinks {
+  if (typeof window === 'undefined') return EMPTY_DOWNLOAD_LINKS;
+  try {
+    const raw = window.localStorage.getItem(STORE_LINKS_STORAGE_KEY);
+    if (!raw) return EMPTY_DOWNLOAD_LINKS;
+    const parsed = JSON.parse(raw) as Partial<StoreDownloadLinks>;
+    return {
+      androidApkUrl: String(parsed.androidApkUrl || '').trim(),
+      windowsInstallerUrl: String(parsed.windowsInstallerUrl || '').trim(),
+      macosInstallerUrl: String(parsed.macosInstallerUrl || '').trim(),
+    };
+  } catch {
+    return EMPTY_DOWNLOAD_LINKS;
+  }
+}
+
+function writeLocalDownloadLinks(links: StoreDownloadLinks): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORE_LINKS_STORAGE_KEY, JSON.stringify(links));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchStoreDownloadLinks(): Promise<StoreDownloadLinks> {
+  const localFallback = readLocalDownloadLinks();
+  try {
+    const res = await fetch('/api/store/app-links', {
+      credentials: 'same-origin',
+    });
+    if (!res.ok) return localFallback;
+    const data = (await res.json()) as {
+      links?: Partial<StoreDownloadLinks>;
+    };
+    if (data.links) {
+      const normalized: StoreDownloadLinks = {
+        androidApkUrl: String(data.links.androidApkUrl || '').trim(),
+        windowsInstallerUrl: String(data.links.windowsInstallerUrl || '').trim(),
+        macosInstallerUrl: String(data.links.macosInstallerUrl || '').trim(),
+      };
+      writeLocalDownloadLinks(normalized);
+      return normalized;
+    }
+  } catch {
+    // Use local cache fallback
+  }
+  return localFallback;
+}
+
+export async function saveStoreDownloadLinks(
+  links: StoreDownloadLinks,
+  adminTelegramId: string
+): Promise<{ links: StoreDownloadLinks; error?: string }> {
+  const cleaned: StoreDownloadLinks = {
+    androidApkUrl: links.androidApkUrl.trim(),
+    windowsInstallerUrl: links.windowsInstallerUrl.trim(),
+    macosInstallerUrl: links.macosInstallerUrl.trim(),
+  };
+
+  try {
+    const res = await fetch('/api/store/app-links', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: buildAuthHeaders(adminTelegramId),
+      body: JSON.stringify(cleaned),
+    });
+    const rawText = await res.text();
+    let data: { links?: StoreDownloadLinks; error?: string } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      // Non-JSON response
+    }
+    if (!res.ok) {
+      return {
+        links: cleaned,
+        error: data.error || rawText || `Server xatosi (${res.status})`,
+      };
+    }
+    const saved = data.links ?? cleaned;
+    writeLocalDownloadLinks(saved);
+    return { links: saved };
+  } catch (err) {
+    writeLocalDownloadLinks(cleaned);
+    return {
+      links: cleaned,
+      error: err instanceof Error ? err.message : undefined,
+    };
+  }
+}

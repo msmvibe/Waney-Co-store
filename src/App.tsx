@@ -32,17 +32,22 @@ import {
   fetchApprovedRemoteProducts,
   fetchDeveloperStatus,
   fetchPendingModerationQueue,
+  fetchStoreDownloadLinks,
   moderateDeveloperApplication,
   moderateSubmittedProduct,
   removeDeveloperProduct,
   resolveAndPersistInitialUserId,
   saveLocalTelegramId,
+  saveStoreDownloadLinks,
+  type StoreDownloadLinks,
   submitDeveloperApplication,
   submitDeveloperFreeProduct,
   SUPER_ADMIN_TELEGRAM_ID,
   updateDeveloperFreeProduct,
 } from './services/supabaseStore';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { StoreHeader } from './components/StoreHeader';
+import { AppInstallModal } from './components/AppInstallModal';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { BottomNavBar } from './components/BottomNavBar';
 import { HeroSpotlightBanner } from './components/HeroSpotlightBanner';
@@ -107,7 +112,15 @@ export default function App() {
     null
   );
   const [openPublisherOnProfile, setOpenPublisherOnProfile] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [storeDownloadLinks, setStoreDownloadLinks] =
+    useState<StoreDownloadLinks>({
+      androidApkUrl: '',
+      windowsInstallerUrl: '',
+      macosInstallerUrl: '',
+    });
   const lenisRef = useRef<Lenis | null>(null);
+  const { isInstallable, isInstalled, detectedOS, install } = usePWAInstall();
 
   const t = TRANSLATIONS[language];
 
@@ -136,13 +149,17 @@ export default function App() {
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   const isAdminRoute = normalizedPath === '/admin';
 
-  // Fetch approved Supabase products on mount
+  // Fetch approved Supabase products and optional store download links on mount
   useEffect(() => {
     let active = true;
     void fetchApprovedRemoteProducts().then((remote) => {
       if (!active || remote === null) return;
       setProducts(remote);
       localProductRepository.saveProducts(remote);
+    });
+    void fetchStoreDownloadLinks().then((links) => {
+      if (!active) return;
+      setStoreDownloadLinks(links);
     });
     return () => {
       active = false;
@@ -561,6 +578,28 @@ export default function App() {
     );
   }
 
+  const isSuperAdminActive = activeTelegramId === SUPER_ADMIN_TELEGRAM_ID;
+
+  const handleHeaderDownloadClick = () => {
+    if (isInstallable && !isInstalled && detectedOS !== 'ios') {
+      void install().then((accepted) => {
+        if (!accepted) {
+          setIsInstallModalOpen(true);
+        }
+      });
+      return;
+    }
+    setIsInstallModalOpen(true);
+  };
+
+  const handleSaveStoreDownloadLinks = async (nextLinks: StoreDownloadLinks) => {
+    const res = await saveStoreDownloadLinks(nextLinks, activeTelegramId);
+    if (!res.error) {
+      setStoreDownloadLinks(res.links);
+    }
+    return res;
+  };
+
   return (
     <>
       <div className="min-h-screen bg-white text-[#202124] flex flex-col pb-24 overflow-x-clip">
@@ -568,8 +607,26 @@ export default function App() {
         language={language}
         onChangeLanguage={handleLanguageChange}
         onLogoClick={handleLogoHome}
+        downloadLabel={t.downloadAppButton}
+        moreOptionsAria={t.moreInstallOptionsAria}
+        showDownloadButton={!isInstalled}
+        isSuperAdmin={isSuperAdminActive}
+        onDownloadClick={handleHeaderDownloadClick}
+        onOpenInstallModal={() => setIsInstallModalOpen(true)}
       />
       <PWAInstallBanner t={t} />
+      <AppInstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+        detectedOS={detectedOS}
+        isInstallable={isInstallable}
+        isInstalled={isInstalled}
+        onInstallPWA={install}
+        downloadLinks={storeDownloadLinks}
+        isSuperAdmin={isSuperAdminActive}
+        onSaveDownloadLinks={handleSaveStoreDownloadLinks}
+        t={t}
+      />
 
       {selectedProduct ? (
         <GooglePlayDetailView
