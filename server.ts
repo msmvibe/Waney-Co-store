@@ -2,7 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 
 const PORT = Number(process.env.PORT) || 3000;
 const COOKIE_NAME = 'waney_admin_session';
@@ -11,20 +11,142 @@ const SESSION_SECRET = crypto.randomBytes(32);
 const revokedJtis = new Set<string>();
 const SUPER_ADMIN_TELEGRAM_ID = '8764505239';
 
-function getSupabaseClient(): SupabaseClient | null {
-  const url = (
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    ''
-  ).trim();
-  const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
+type SqlClient = NeonQueryFunction<false, false>;
+
+interface ColumnMeta {
+  dataType: string;
+  hasDefault: boolean;
+}
+
+interface SchemaMeta {
+  waneyUsers: Map<string, ColumnMeta>;
+  mediaVault: Map<string, ColumnMeta>;
+  storeApps: Map<string, ColumnMeta>;
+}
+
+let cachedSqlUrl = '';
+let cachedSqlClient: SqlClient | null = null;
+let cachedSchemaPromise: Promise<SchemaMeta> | null = null;
+
+function getSql(): SqlClient | null {
+  const databaseUrl = (process.env.DATABASE_URL || '').trim();
+  if (!databaseUrl) return null;
+  if (cachedSqlClient && cachedSqlUrl === databaseUrl) {
+    return cachedSqlClient;
+  }
+  cachedSqlUrl = databaseUrl;
+  cachedSqlClient = neon(databaseUrl);
+  cachedSchemaPromise = null;
+  return cachedSqlClient;
+}
+
+async function ensureSchemaMeta(sql: SqlClient): Promise<SchemaMeta> {
+  if (cachedSchemaPromise) {
+    return cachedSchemaPromise;
+  }
+
+  cachedSchemaPromise = (async () => {
+    await sql`
+      CREATE TABLE IF NOT EXISTS waney_users (
+        id TEXT PRIMARY KEY,
+        telegram_id TEXT UNIQUE NOT NULL,
+        full_name TEXT NOT NULL DEFAULT '',
+        studio_name TEXT NOT NULL DEFAULT '',
+        telegram_username TEXT NOT NULL DEFAULT '',
+        phone_number TEXT NOT NULL DEFAULT '',
+        bio TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL DEFAULT 'developer',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS media_vault (
+        id TEXT PRIMARY KEY,
+        file_id TEXT UNIQUE NOT NULL,
+        file_unique_id TEXT,
+        kind TEXT NOT NULL DEFAULT 'screenshot',
+        mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+        file_size INTEGER NOT NULL DEFAULT 0,
+        telegram_id TEXT,
+        channel_id TEXT,
+        message_id BIGINT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS store_apps (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        tagline TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL,
+        platform TEXT NOT NULL DEFAULT '',
+        version TEXT NOT NULL DEFAULT 'v1.0.0',
+        icon_url TEXT NOT NULL DEFAULT '',
+        preview_url TEXT,
+        screenshots JSONB NOT NULL DEFAULT '[]'::jsonb,
+        action_url TEXT NOT NULL,
+        features JSONB NOT NULL DEFAULT '[]'::jsonb,
+        requirements TEXT NOT NULL DEFAULT '',
+        is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+        downloads_count INTEGER NOT NULL DEFAULT 0,
+        source TEXT NOT NULL DEFAULT 'community',
+        author_name TEXT NOT NULL DEFAULT 'Waney & Co',
+        author_telegram TEXT,
+        developer_telegram_id TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    const cols = await sql`
+      SELECT table_name, column_name, data_type, column_default
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name IN ('waney_users', 'media_vault', 'store_apps')
+    `;
+
+    const meta: SchemaMeta = {
+      waneyUsers: new Map(),
+      mediaVault: new Map(),
+      storeApps: new Map(),
+    };
+
+    for (const row of cols as Array<Record<string, unknown>>) {
+      const tableName = String(row.table_name || '');
+      const colName = String(row.column_name || '');
+      const colInfo: ColumnMeta = {
+        dataType: String(row.data_type || '').toLowerCase(),
+        hasDefault: row.column_default !== null && row.column_default !== undefined,
+      };
+      if (tableName === 'waney_users') meta.waneyUsers.set(colName, colInfo);
+      else if (tableName === 'media_vault') meta.mediaVault.set(colName, colInfo);
+      else if (tableName === 'store_apps') meta.storeApps.set(colName, colInfo);
+    }
+
+    return meta;
+  })().catch((err) => {
+    cachedSchemaPromise = null;
+    throw err;
+  });
+
+  return cachedSchemaPromise;
+}
+
+function getTelegramVaultConfig(): { botToken: string; channelId: string } | null {
+  const botToken = (process.env.TG_VAULT_BOT_TOKEN || '').trim();
+  const channelId = (process.env.TG_VAULT_CHANNEL_ID || '').trim();
+  if (!botToken || !channelId) return null;
+  return { botToken, channelId };
+}
+
+function isTelegramFileId(value: string): boolean {
+  return /^[A-Za-z0-9_-]{18,220}$/.test(value);
 }
 
 function resolveCallerTelegramId(req: Request): string {
@@ -84,18 +206,26 @@ async function sendTelegramAdminNotification(developer: {
 }
 
 function mapDeveloperRow(row: Record<string, unknown>) {
+  const telegramId = String(row.telegram_id ?? '');
+  const isSuperAdminRow =
+    telegramId === SUPER_ADMIN_TELEGRAM_ID || row.role === 'super_admin';
+  const rawStatus = row.status;
+  const status =
+    rawStatus === 'approved' || rawStatus === 'rejected'
+      ? rawStatus
+      : isSuperAdminRow && !rawStatus
+      ? 'approved'
+      : 'pending';
+
   return {
-    id: String(row.id ?? ''),
-    telegramId: String(row.telegram_id ?? ''),
-    fullName: String(row.full_name ?? ''),
+    id: String(row.id ?? `dev-${telegramId}`),
+    telegramId,
+    fullName: String(row.full_name ?? row.name ?? ''),
     studioName: String(row.studio_name ?? ''),
-    telegramUsername: String(row.telegram_username ?? ''),
+    telegramUsername: String(row.telegram_username ?? row.username ?? ''),
     phoneNumber: String(row.phone_number ?? ''),
     bio: String(row.bio ?? ''),
-    status:
-      row.status === 'approved' || row.status === 'rejected'
-        ? row.status
-        : 'pending',
+    status,
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
   };
@@ -104,6 +234,9 @@ function mapDeveloperRow(row: Record<string, unknown>) {
 function sanitizeMediaUrl(raw: unknown): string {
   const val = String(raw ?? '').trim();
   if (!val) return '';
+  if (isTelegramFileId(val)) {
+    return `/api/media/${encodeURIComponent(val)}`;
+  }
   if (val.startsWith('/') && !val.startsWith('//')) return val;
   if (/^https?:\/\//i.test(val)) return val;
   if (
@@ -116,13 +249,49 @@ function sanitizeMediaUrl(raw: unknown): string {
   return '';
 }
 
+function toStoredMediaValue(raw: unknown): string {
+  const val = String(raw ?? '').trim();
+  if (!val) return '';
+  const proxyMatch = val.match(/^\/api\/media\/([A-Za-z0-9_-]{18,220})$/);
+  if (proxyMatch) {
+    return proxyMatch[1];
+  }
+  if (isTelegramFileId(val)) {
+    return val;
+  }
+  return sanitizeMediaUrl(val);
+}
+
+function parseArrayColumn(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // Ignore non-JSON strings
+    }
+  }
+  return [];
+}
+
 function sanitizeScreenshotsList(rawList: unknown, fallbackSingle?: unknown): string[] {
-  const arr = Array.isArray(rawList)
-    ? rawList.map((item) => sanitizeMediaUrl(item)).filter(Boolean)
-    : [];
+  const parsed = parseArrayColumn(rawList);
+  const arr = parsed.map((item) => sanitizeMediaUrl(item)).filter(Boolean);
   const unique = Array.from(new Set(arr)).slice(0, 3);
   if (unique.length > 0) return unique;
   const fallback = sanitizeMediaUrl(fallbackSingle);
+  return fallback ? [fallback] : [];
+}
+
+function toStoredScreenshotsList(rawList: unknown, fallbackSingle?: unknown): string[] {
+  const parsed = parseArrayColumn(rawList);
+  const arr = parsed.map((item) => toStoredMediaValue(item)).filter(Boolean);
+  const unique = Array.from(new Set(arr)).slice(0, 3);
+  if (unique.length > 0) return unique;
+  const fallback = toStoredMediaValue(fallbackSingle);
   return fallback ? [fallback] : [];
 }
 
@@ -134,6 +303,8 @@ function mapProductRow(row: Record<string, unknown>) {
     screenshots[0] ||
     sanitizeMediaUrl(row.screenshot_url) ||
     undefined;
+  const rawIcon = row.icon_url ?? row.icon_file_id ?? '';
+  const features = parseArrayColumn(row.features).map(String);
 
   return {
     id: String(row.id ?? ''),
@@ -143,16 +314,18 @@ function mapProductRow(row: Record<string, unknown>) {
     category: String(row.category ?? 'Mobile Apps'),
     platform: String(row.platform ?? ''),
     version: String(row.version ?? 'v1.0.0'),
-    iconUrl: sanitizeMediaUrl(row.icon_url) || String(row.icon_url ?? ''),
+    iconUrl: sanitizeMediaUrl(rawIcon) || String(rawIcon ?? ''),
     previewUrl,
     screenshotUrl: sanitizeMediaUrl(row.screenshot_url) || undefined,
     screenshots,
     actionUrl: String(row.action_url ?? ''),
-    features: Array.isArray(row.features) ? row.features.map(String) : [],
+    features,
     requirements: String(row.requirements ?? ''),
     isFeatured: Boolean(row.is_featured),
     downloadsCount:
-      typeof row.downloads_count === 'number' ? row.downloads_count : 0,
+      typeof row.downloads_count === 'number'
+        ? row.downloads_count
+        : Number(row.downloads_count ?? 0) || 0,
     source: row.source === 'official' ? 'official' : 'community',
     authorName: String(row.author_name ?? 'Waney & Co'),
     authorTelegram: row.author_telegram
@@ -490,31 +663,45 @@ async function startServer(): Promise<void> {
     return false;
   };
 
+  const isApprovedDeveloper = async (
+    sql: SqlClient,
+    telegramId: string
+  ): Promise<boolean> => {
+    if (!telegramId) return false;
+    if (telegramId === SUPER_ADMIN_TELEGRAM_ID) return true;
+    await ensureSchemaMeta(sql);
+    const rows = (await sql`
+      SELECT status FROM waney_users
+      WHERE telegram_id::text = ${telegramId}
+      LIMIT 1
+    `) as Array<Record<string, unknown>>;
+    return Boolean(rows[0] && rows[0].status === 'approved');
+  };
+
   app.get('/api/store/products', async (_req: Request, res: Response) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.json({ supabaseConfigured: false, products: [] });
+    const sql = getSql();
+    if (!sql) {
+      res.json({ dbConfigured: false, products: [] });
       return;
     }
     try {
-      const { data, error } = await supabase
-        .from('store_products')
-        .select('*')
-        .eq('status', 'approved')
-        .order('created_at', { ascending: false });
+      await ensureSchemaMeta(sql);
+      const rows = (await sql`
+        SELECT * FROM store_apps
+        WHERE status = 'approved'
+        ORDER BY created_at DESC
+      `) as Array<Record<string, unknown>>;
 
-      if (error) {
-        res.json({ supabaseConfigured: false, products: [], error: error.message });
-        return;
-      }
       res.json({
-        supabaseConfigured: true,
-        products: (data ?? []).map((row) =>
-          mapProductRow(row as Record<string, unknown>)
-        ),
+        dbConfigured: true,
+        products: rows.map((row) => mapProductRow(row)),
       });
-    } catch {
-      res.json({ supabaseConfigured: false, products: [] });
+    } catch (err) {
+      res.json({
+        dbConfigured: false,
+        products: [],
+        error: err instanceof Error ? err.message : 'Database query failed',
+      });
     }
   });
 
@@ -524,42 +711,36 @@ async function startServer(): Promise<void> {
       res.status(400).json({ error: 'Telegram ID noto‘g‘ri.' });
       return;
     }
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.json({ supabaseConfigured: false, developer: null, products: [] });
+    const sql = getSql();
+    if (!sql) {
+      res.json({ dbConfigured: false, developer: null, products: [] });
       return;
     }
     try {
-      const [{ data: devData, error: devError }, { data: prodData }] =
-        await Promise.all([
-          supabase
-            .from('store_developers')
-            .select('*')
-            .eq('telegram_id', telegramId)
-            .maybeSingle(),
-          supabase
-            .from('store_products')
-            .select('*')
-            .eq('developer_telegram_id', telegramId)
-            .order('created_at', { ascending: false }),
-        ]);
+      await ensureSchemaMeta(sql);
+      const [devRows, prodRows] = await Promise.all([
+        sql`
+          SELECT * FROM waney_users
+          WHERE telegram_id::text = ${telegramId}
+          LIMIT 1
+        `,
+        sql`
+          SELECT * FROM store_apps
+          WHERE developer_telegram_id::text = ${telegramId}
+          ORDER BY created_at DESC
+        `,
+      ]);
 
-      if (devError) {
-        res.json({ supabaseConfigured: false, developer: null, products: [] });
-        return;
-      }
+      const devList = devRows as Array<Record<string, unknown>>;
+      const prodList = prodRows as Array<Record<string, unknown>>;
 
       res.json({
-        supabaseConfigured: true,
-        developer: devData
-          ? mapDeveloperRow(devData as Record<string, unknown>)
-          : null,
-        products: (prodData ?? []).map((row) =>
-          mapProductRow(row as Record<string, unknown>)
-        ),
+        dbConfigured: true,
+        developer: devList[0] ? mapDeveloperRow(devList[0]) : null,
+        products: prodList.map((row) => mapProductRow(row)),
       });
     } catch {
-      res.json({ supabaseConfigured: false, developer: null, products: [] });
+      res.json({ dbConfigured: false, developer: null, products: [] });
     }
   });
 
@@ -601,8 +782,8 @@ async function startServer(): Promise<void> {
     }
     const telegramUsername = `@${cleanHandle}`;
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const sql = getSql();
+    if (!sql) {
       const telegramNotify = await sendTelegramAdminNotification({
         fullName,
         studioName,
@@ -613,7 +794,7 @@ async function startServer(): Promise<void> {
       });
 
       res.json({
-        supabaseConfigured: false,
+        dbConfigured: false,
         telegramNotified: telegramNotify.sent,
         developer: {
           id: `dev-${rawTgId}`,
@@ -623,7 +804,7 @@ async function startServer(): Promise<void> {
           telegramUsername,
           phoneNumber,
           bio,
-          status: 'pending',
+          status: rawTgId === SUPER_ADMIN_TELEGRAM_ID ? 'approved' : 'pending',
           createdAt: new Date().toISOString(),
         },
       });
@@ -631,27 +812,67 @@ async function startServer(): Promise<void> {
     }
 
     try {
+      const meta = await ensureSchemaMeta(sql);
+      const userCols = meta.waneyUsers;
       const now = new Date().toISOString();
-      const { data, error } = await supabase
-        .from('store_developers')
-        .upsert(
-          {
-            telegram_id: rawTgId,
-            full_name: fullName,
-            studio_name: studioName,
-            telegram_username: telegramUsername,
-            phone_number: phoneNumber,
-            bio,
-            status: 'pending',
-            updated_at: now,
-          },
-          { onConflict: 'telegram_id' }
-        )
-        .select('*')
-        .single();
+      const targetStatus =
+        rawTgId === SUPER_ADMIN_TELEGRAM_ID ? 'approved' : 'pending';
 
-      if (error || !data) {
-        res.status(500).json({ error: error?.message || 'Saqlashda xatolik.' });
+      const insertCols: string[] = [];
+      const insertVals: unknown[] = [];
+
+      const idCol = userCols.get('id');
+      if (idCol && !idCol.hasDefault) {
+        insertCols.push('id');
+        insertVals.push(
+          idCol.dataType === 'uuid' ? crypto.randomUUID() : `dev-${rawTgId}`
+        );
+      }
+
+      const candidateMap: Record<string, unknown> = {
+        telegram_id: rawTgId,
+        full_name: fullName,
+        studio_name: studioName,
+        telegram_username: telegramUsername,
+        phone_number: phoneNumber,
+        bio,
+        role: rawTgId === SUPER_ADMIN_TELEGRAM_ID ? 'super_admin' : 'developer',
+        status: targetStatus,
+        created_at: now,
+        updated_at: now,
+      };
+
+      for (const [col, val] of Object.entries(candidateMap)) {
+        if (userCols.has(col)) {
+          insertCols.push(col);
+          insertVals.push(val);
+        }
+      }
+
+      const placeholders = insertCols.map((_, idx) => `$${idx + 1}`).join(', ');
+      const updateAssignments = [
+        'full_name',
+        'studio_name',
+        'telegram_username',
+        'phone_number',
+        'bio',
+        'status',
+        'updated_at',
+      ]
+        .filter((col) => userCols.has(col))
+        .map((col) => `${col} = EXCLUDED.${col}`)
+        .join(', ');
+
+      const rows = (await sql.query(
+        `INSERT INTO waney_users (${insertCols.join(', ')})
+         VALUES (${placeholders})
+         ON CONFLICT (telegram_id) DO UPDATE SET ${updateAssignments}
+         RETURNING *`,
+        insertVals
+      )) as Array<Record<string, unknown>>;
+
+      if (!rows[0]) {
+        res.status(500).json({ error: 'Saqlashda xatolik.' });
         return;
       }
 
@@ -665,12 +886,12 @@ async function startServer(): Promise<void> {
       });
 
       res.json({
-        supabaseConfigured: true,
+        dbConfigured: true,
         telegramNotified: telegramNotify.sent,
-        developer: mapDeveloperRow(data as Record<string, unknown>),
+        developer: mapDeveloperRow(rows[0]),
       });
     } catch {
-      res.status(500).json({ error: 'Supabase bilan aloqa xatosi.' });
+      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
     }
   });
 
@@ -685,7 +906,50 @@ async function startServer(): Promise<void> {
     'image/heif': 'heif',
   };
 
-  const SAFE_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'heif']);
+  const SAFE_IMAGE_EXTS = new Set([
+    'png',
+    'jpg',
+    'jpeg',
+    'webp',
+    'gif',
+    'avif',
+    'heic',
+    'heif',
+  ]);
+
+  function hasValidImageMagicBytes(buf: Buffer): boolean {
+    if (buf.length < 4) return false;
+    // PNG: 89 50 4E 47
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      return true;
+    }
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      return true;
+    }
+    // GIF: 47 49 46 38
+    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+      return true;
+    }
+    // WEBP: RIFF....WEBP
+    if (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return true;
+    }
+    // ISO BMFF (AVIF / HEIC / HEIF): ....ftyp
+    if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+      return true;
+    }
+    return false;
+  }
+
+  const telegramFilePathCache = new Map<
+    string,
+    { filePath: string; expiresAt: number }
+  >();
 
   app.post(
     '/api/store/upload-media',
@@ -699,27 +963,25 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const callerTg = resolveCallerTelegramId(req);
-      const adminCaller = isSuperAdminRequest(req);
-      const supabase = getSupabaseClient();
-
-      if (!supabase) {
-        res.json({ supabaseConfigured: false, url: null });
+      const vault = getTelegramVaultConfig();
+      if (!vault) {
+        res.json({ configured: false, url: null });
         return;
       }
 
+      const callerTg = resolveCallerTelegramId(req);
+      const adminCaller = isSuperAdminRequest(req);
+      const sql = getSql();
+
       if (!adminCaller) {
-        if (!callerTg) {
-          res.status(403).json({ error: 'Faqat tasdiqlangan developerlar fayl yuklay oladi.' });
+        if (!callerTg || !sql) {
+          res.status(403).json({
+            error: 'Faqat tasdiqlangan developerlar fayl yuklay oladi.',
+          });
           return;
         }
-        const { data: devRow } = await supabase
-          .from('store_developers')
-          .select('status')
-          .eq('telegram_id', callerTg)
-          .maybeSingle();
-
-        if (!devRow || devRow.status !== 'approved') {
+        const approved = await isApprovedDeveloper(sql, callerTg);
+        if (!approved) {
           res.status(403).json({
             error: 'Faqat tasdiqlangan developerlar fayl yuklay oladi.',
           });
@@ -727,23 +989,32 @@ async function startServer(): Promise<void> {
         }
       }
 
-      const rawMime = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const rawKind = (req.get('x-media-kind') || 'screenshot').trim().toLowerCase();
+      const rawMime = (req.get('content-type') || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      const rawKind = (req.get('x-media-kind') || 'screenshot')
+        .trim()
+        .toLowerCase();
       const mediaKind = rawKind === 'icon' ? 'icon' : 'screenshot';
-      const rawExtHeader = (req.get('x-file-ext') || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const rawExtHeader = (req.get('x-file-ext') || '')
+        .replace(/[^a-z0-9]/gi, '')
+        .toLowerCase();
       const ext =
         ALLOWED_IMAGE_MIMES[rawMime] ||
         (SAFE_IMAGE_EXTS.has(rawExtHeader) ? rawExtHeader : '');
 
       if (!ext) {
         res.status(400).json({
-          error: 'Qo‘llab-quvvatlanadigan rasm fayl tanlang (PNG, JPG, WEBP, HEIC).',
+          error: 'Qo‘llab-quvvatlanadigan rasm fayl tanlang (PNG, JPG, WEBP).',
         });
         return;
       }
 
       const resolvedContentType =
-        rawMime && rawMime !== 'application/octet-stream' && rawMime.startsWith('image/')
+        rawMime &&
+        rawMime !== 'application/octet-stream' &&
+        rawMime.startsWith('image/')
           ? rawMime
           : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
 
@@ -756,51 +1027,250 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const bucketName = (process.env.SUPABASE_STORAGE_BUCKET || 'store-media').trim();
-      const safeOwner = adminCaller ? 'official' : `dev-${callerTg}`;
-      const objectPath = `${safeOwner}/${mediaKind}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+      if (!hasValidImageMagicBytes(fileBuffer)) {
+        res.status(400).json({
+          error: 'Yaroqsiz rasm fayli aniqlandi.',
+        });
+        return;
+      }
 
       try {
-        let uploadResult = await supabase.storage
-          .from(bucketName)
-          .upload(objectPath, fileBuffer, {
-            contentType: resolvedContentType,
-            upsert: false,
-          });
+        const formData = new FormData();
+        formData.append('chat_id', vault.channelId);
+        formData.append('disable_notification', 'true');
+        formData.append(
+          'caption',
+          `Waney & Co Store | ${mediaKind} | ${adminCaller ? SUPER_ADMIN_TELEGRAM_ID : callerTg}`
+        );
+        formData.append(
+          'photo',
+          new Blob([new Uint8Array(fileBuffer)], { type: resolvedContentType }),
+          `${mediaKind}-${Date.now()}.${ext}`
+        );
 
-        if (
-          uploadResult.error &&
-          /bucket/i.test(uploadResult.error.message || '')
-        ) {
-          await supabase.storage.createBucket(bucketName, { public: true });
-          uploadResult = await supabase.storage
-            .from(bucketName)
-            .upload(objectPath, fileBuffer, {
-              contentType: resolvedContentType,
-              upsert: false,
-            });
-        }
+        const tgRes = await fetch(
+          `https://api.telegram.org/bot${vault.botToken}/sendPhoto`,
+          {
+            method: 'POST',
+            body: formData,
+          }
+        );
 
-        if (uploadResult.error) {
-          res.status(500).json({
-            error: uploadResult.error.message || 'Faylni yuklab bo‘lmadi.',
+        const tgJson = (await tgRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          description?: string;
+          result?: {
+            message_id?: number;
+            photo?: Array<{
+              file_id?: string;
+              file_unique_id?: string;
+              file_size?: number;
+            }>;
+          };
+        };
+
+        const photos = tgJson.result?.photo;
+        if (!tgRes.ok || !tgJson.ok || !Array.isArray(photos) || photos.length === 0) {
+          res.status(502).json({
+            error:
+              tgJson.description ||
+              'Telegram Media Vault ga rasm yuklashda xatolik yuz berdi.',
           });
           return;
         }
 
-        const { data: publicUrlData } = supabase.storage
-          .from(bucketName)
-          .getPublicUrl(objectPath);
+        const bestPhoto = photos[photos.length - 1];
+        const fileId = String(bestPhoto.file_id || '').trim();
+        const fileUniqueId = String(bestPhoto.file_unique_id || '').trim();
+        const messageId =
+          typeof tgJson.result?.message_id === 'number'
+            ? tgJson.result.message_id
+            : null;
+        const storedSize =
+          typeof bestPhoto.file_size === 'number'
+            ? bestPhoto.file_size
+            : fileBuffer.length;
+
+        if (!isTelegramFileId(fileId)) {
+          res.status(502).json({
+            error: 'Telegram Media Vault yaroqsiz file_id qaytardi.',
+          });
+          return;
+        }
+
+        if (sql) {
+          try {
+            const meta = await ensureSchemaMeta(sql);
+            const mvCols = meta.mediaVault;
+            const cols: string[] = [];
+            const vals: unknown[] = [];
+
+            const idCol = mvCols.get('id');
+            if (idCol && !idCol.hasDefault) {
+              cols.push('id');
+              vals.push(
+                idCol.dataType === 'uuid'
+                  ? crypto.randomUUID()
+                  : `media-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
+              );
+            }
+
+            const uploaderId = callerTg || (adminCaller ? SUPER_ADMIN_TELEGRAM_ID : '');
+            const mvCandidates: Array<[string, unknown]> = [
+              ['file_id', fileId],
+              ['file_unique_id', fileUniqueId || null],
+              ['kind', mediaKind],
+              ['media_kind', mediaKind],
+              ['media_type', mediaKind],
+              ['mime_type', resolvedContentType],
+              ['content_type', resolvedContentType],
+              ['file_size', storedSize],
+              ['size_bytes', storedSize],
+              ['telegram_id', uploaderId || null],
+              ['uploaded_by', uploaderId || null],
+              ['uploader_telegram_id', uploaderId || null],
+              ['channel_id', vault.channelId],
+              ['chat_id', vault.channelId],
+              ['message_id', messageId],
+              ['created_at', new Date().toISOString()],
+            ];
+
+            for (const [col, val] of mvCandidates) {
+              if (mvCols.has(col) && !cols.includes(col)) {
+                cols.push(col);
+                vals.push(val);
+              }
+            }
+
+            if (cols.length > 0) {
+              const placeholders = cols.map((_, idx) => `$${idx + 1}`).join(', ');
+              await sql.query(
+                `INSERT INTO media_vault (${cols.join(', ')})
+                 VALUES (${placeholders})
+                 ON CONFLICT DO NOTHING`,
+                vals
+              );
+            }
+          } catch {
+            // Keep upload functional even if optional media_vault columns differ
+          }
+        }
 
         res.json({
-          supabaseConfigured: true,
-          url: publicUrlData.publicUrl,
+          configured: true,
+          fileId,
+          url: `/api/media/${encodeURIComponent(fileId)}`,
         });
       } catch {
-        res.status(500).json({ error: 'Supabase Storage bilan aloqa xatosi.' });
+        res.status(502).json({
+          error: 'Telegram Media Vault bilan aloqa xatosi.',
+        });
       }
     }
   );
+
+  app.get('/api/media/:fileId', async (req: Request, res: Response) => {
+    const fileId = String(req.params.fileId || '').trim();
+    if (!isTelegramFileId(fileId)) {
+      res.status(400).json({ error: 'Noto‘g‘ri media identifikatori.' });
+      return;
+    }
+
+    const botToken = (process.env.TG_VAULT_BOT_TOKEN || '').trim();
+    if (!botToken) {
+      res.status(503).json({ error: 'Media Vault sozlanmagan.' });
+      return;
+    }
+
+    const resolveRemoteFilePath = async (): Promise<string | null> => {
+      const cached = telegramFilePathCache.get(fileId);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.filePath;
+      }
+
+      const infoRes = await fetch(
+        `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`
+      );
+      if (!infoRes.ok) return null;
+
+      const infoJson = (await infoRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: { file_path?: string };
+      };
+      const filePath = String(infoJson.result?.file_path || '').trim();
+      if (
+        !infoJson.ok ||
+        !filePath ||
+        filePath.startsWith('/') ||
+        filePath.includes('..') ||
+        !/^[a-zA-Z0-9_./-]+$/.test(filePath)
+      ) {
+        return null;
+      }
+
+      if (telegramFilePathCache.size > 5000) {
+        telegramFilePathCache.clear();
+      }
+      telegramFilePathCache.set(fileId, {
+        filePath,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+      return filePath;
+    };
+
+    try {
+      let filePath = await resolveRemoteFilePath();
+      if (!filePath) {
+        res.status(404).json({ error: 'Media fayl topilmadi.' });
+        return;
+      }
+
+      let fileRes = await fetch(
+        `https://api.telegram.org/file/bot${botToken}/${filePath}`
+      );
+      if (!fileRes.ok) {
+        telegramFilePathCache.delete(fileId);
+        filePath = await resolveRemoteFilePath();
+        if (!filePath) {
+          res.status(404).json({ error: 'Media fayl topilmadi.' });
+          return;
+        }
+        fileRes = await fetch(
+          `https://api.telegram.org/file/bot${botToken}/${filePath}`
+        );
+      }
+
+      if (!fileRes.ok) {
+        res.status(404).json({ error: 'Media fayl yuklab olinmadi.' });
+        return;
+      }
+
+      const ext = (filePath.split('.').pop() || '').toLowerCase();
+      const extMimeMap: Record<string, string> = {
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        webp: 'image/webp',
+        gif: 'image/gif',
+      };
+      const upstreamMime = (fileRes.headers.get('content-type') || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      const safeMime =
+        upstreamMime.startsWith('image/') && upstreamMime !== 'image/svg+xml'
+          ? upstreamMime
+          : extMimeMap[ext] || 'image/jpeg';
+
+      const binary = Buffer.from(await fileRes.arrayBuffer());
+      res.setHeader('Content-Type', safeMime);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.send(binary);
+    } catch {
+      res.status(502).json({ error: 'Media faylni olishda xatolik.' });
+    }
+  });
 
   app.post('/api/store/products', async (req: Request, res: Response) => {
     if (!verifySameOrigin(req)) {
@@ -819,14 +1289,14 @@ async function startServer(): Promise<void> {
     const category = String(body?.category ?? 'Mobile Apps').trim();
     const platform = String(body?.platform ?? '').trim();
     const version = String(body?.version ?? 'v1.0.0').trim();
-    const iconUrl =
-      sanitizeMediaUrl(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
-    const screenshots = sanitizeScreenshotsList(
+    const storedIconValue =
+      toStoredMediaValue(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
+    const storedScreenshots = toStoredScreenshotsList(
       body?.screenshots,
       body?.screenshotUrl || body?.previewUrl
     );
-    const previewUrl =
-      sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
+    const storedPreviewValue =
+      toStoredMediaValue(body?.previewUrl) || storedScreenshots[0] || '';
     const actionUrl = String(body?.actionUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
@@ -865,11 +1335,11 @@ async function startServer(): Promise<void> {
       resolvedSource === 'official' ? 'Waney & Co' : authorName;
     const resolvedFeatured = adminCaller ? Boolean(body?.isFeatured) : false;
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const sql = getSql();
+    if (!sql) {
       res.json({
-        supabaseConfigured: false,
-        product: {
+        dbConfigured: false,
+        product: mapProductRow({
           id,
           title,
           tagline,
@@ -877,39 +1347,35 @@ async function startServer(): Promise<void> {
           category,
           platform,
           version,
-          iconUrl,
-          previewUrl: previewUrl || undefined,
-          screenshots,
-          actionUrl,
+          icon_url: storedIconValue,
+          preview_url: storedPreviewValue,
+          screenshots: storedScreenshots,
+          action_url: actionUrl,
           features,
           requirements,
-          isFeatured: resolvedFeatured,
-          downloadsCount: 0,
+          is_featured: resolvedFeatured,
+          downloads_count: 0,
           source: resolvedSource,
-          authorName: resolvedAuthorName,
-          authorTelegram,
-          developerTelegramId,
+          author_name: resolvedAuthorName,
+          author_telegram: authorTelegram,
+          developer_telegram_id: developerTelegramId,
           status: resolvedStatus,
-          createdAt: now,
-          updatedAt: now,
-        },
+          created_at: now,
+          updated_at: now,
+        }),
       });
       return;
     }
 
     try {
-      if (!isSuperAdminRequest(req)) {
+      const meta = await ensureSchemaMeta(sql);
+      if (!adminCaller) {
         if (!developerTelegramId) {
           res.status(403).json({ error: 'Developer tasdiqlanmagan.' });
           return;
         }
-        const { data: devRow } = await supabase
-          .from('store_developers')
-          .select('status')
-          .eq('telegram_id', developerTelegramId)
-          .maybeSingle();
-
-        if (!devRow || devRow.status !== 'approved') {
+        const approved = await isApprovedDeveloper(sql, developerTelegramId);
+        if (!approved) {
           res.status(403).json({
             error: 'Faqat tasdiqlangan developerlar mahsulot joylay oladi.',
           });
@@ -917,7 +1383,19 @@ async function startServer(): Promise<void> {
         }
       }
 
-      const insertPayload: Record<string, unknown> = {
+      const appCols = meta.storeApps;
+      const screenshotsCol = appCols.get('screenshots');
+      const featuresCol = appCols.get('features');
+      const screenshotsParam =
+        screenshotsCol?.dataType === 'array'
+          ? storedScreenshots
+          : JSON.stringify(storedScreenshots);
+      const featuresParam =
+        featuresCol?.dataType === 'array'
+          ? features
+          : JSON.stringify(features);
+
+      const candidateMap: Record<string, unknown> = {
         id,
         title,
         tagline,
@@ -925,11 +1403,12 @@ async function startServer(): Promise<void> {
         category,
         platform,
         version,
-        icon_url: iconUrl,
-        preview_url: previewUrl,
-        screenshots,
+        icon_url: storedIconValue,
+        icon_file_id: isTelegramFileId(storedIconValue) ? storedIconValue : null,
+        preview_url: storedPreviewValue,
+        screenshots: screenshotsParam,
         action_url: actionUrl,
-        features,
+        features: featuresParam,
         requirements,
         is_featured: resolvedFeatured,
         downloads_count: 0,
@@ -942,23 +1421,42 @@ async function startServer(): Promise<void> {
         updated_at: now,
       };
 
-      const { data, error } = await supabase
-        .from('store_products')
-        .insert(insertPayload)
-        .select('*')
-        .single();
+      const cols: string[] = [];
+      const vals: unknown[] = [];
+      for (const [col, val] of Object.entries(candidateMap)) {
+        if (appCols.has(col)) {
+          cols.push(col);
+          vals.push(val);
+        }
+      }
 
-      if (error || !data) {
-        res.status(500).json({ error: error?.message || 'Saqlashda xatolik.' });
+      const placeholders = cols
+        .map((col, idx) => {
+          const dt = appCols.get(col)?.dataType;
+          if (dt === 'jsonb') return `$${idx + 1}::jsonb`;
+          if (dt === 'json') return `$${idx + 1}::json`;
+          return `$${idx + 1}`;
+        })
+        .join(', ');
+
+      const rows = (await sql.query(
+        `INSERT INTO store_apps (${cols.join(', ')})
+         VALUES (${placeholders})
+         RETURNING *`,
+        vals
+      )) as Array<Record<string, unknown>>;
+
+      if (!rows[0]) {
+        res.status(500).json({ error: 'Saqlashda xatolik.' });
         return;
       }
 
       res.json({
-        supabaseConfigured: true,
-        product: mapProductRow(data as Record<string, unknown>),
+        dbConfigured: true,
+        product: mapProductRow(rows[0]),
       });
     } catch {
-      res.status(500).json({ error: 'Supabase bilan aloqa xatosi.' });
+      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
     }
   });
 
@@ -984,14 +1482,14 @@ async function startServer(): Promise<void> {
     const category = String(body?.category ?? 'Mobile Apps').trim();
     const platform = String(body?.platform ?? '').trim();
     const version = String(body?.version ?? 'v1.0.0').trim();
-    const iconUrl =
-      sanitizeMediaUrl(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
-    const screenshots = sanitizeScreenshotsList(
+    const storedIconValue =
+      toStoredMediaValue(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
+    const storedScreenshots = toStoredScreenshotsList(
       body?.screenshots,
       body?.screenshotUrl || body?.previewUrl
     );
-    const previewUrl =
-      sanitizeMediaUrl(body?.previewUrl) || screenshots[0] || '';
+    const storedPreviewValue =
+      toStoredMediaValue(body?.previewUrl) || storedScreenshots[0] || '';
     const actionUrl = String(body?.actionUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
@@ -1017,21 +1515,24 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const supabase = getSupabaseClient();
+    const sql = getSql();
     const now = new Date().toISOString();
-    if (!supabase) {
-      res.json({ supabaseConfigured: false, ok: true });
+    if (!sql) {
+      res.json({ dbConfigured: false, ok: true });
       return;
     }
 
     try {
-      const { data: existing, error: findErr } = await supabase
-        .from('store_products')
-        .select('id, developer_telegram_id, source, status, is_featured')
-        .eq('id', id)
-        .maybeSingle();
+      const meta = await ensureSchemaMeta(sql);
+      const existingRows = (await sql`
+        SELECT id, developer_telegram_id, source, status, is_featured
+        FROM store_apps
+        WHERE id::text = ${id}
+        LIMIT 1
+      `) as Array<Record<string, unknown>>;
 
-      if (findErr || !existing) {
+      const existing = existingRows[0];
+      if (!existing) {
         res.status(404).json({ error: 'Mahsulot topilmadi.' });
         return;
       }
@@ -1044,60 +1545,88 @@ async function startServer(): Promise<void> {
           res.status(403).json({ error: 'Tahrirlash uchun ruxsat berilmagan.' });
           return;
         }
-        const { data: devRow } = await supabase
-          .from('store_developers')
-          .select('status')
-          .eq('telegram_id', callerTg)
-          .maybeSingle();
-        if (!devRow || devRow.status !== 'approved') {
+        const approved = await isApprovedDeveloper(sql, callerTg);
+        if (!approved) {
           res.status(403).json({ error: 'Developer tasdiqlanmagan.' });
           return;
         }
       }
 
-      const updatePayload: Record<string, unknown> = {
+      const appCols = meta.storeApps;
+      const screenshotsCol = appCols.get('screenshots');
+      const featuresCol = appCols.get('features');
+      const screenshotsParam =
+        screenshotsCol?.dataType === 'array'
+          ? storedScreenshots
+          : JSON.stringify(storedScreenshots);
+      const featuresParam =
+        featuresCol?.dataType === 'array'
+          ? features
+          : JSON.stringify(features);
+
+      const candidateUpdates: Record<string, unknown> = {
         title,
         tagline,
         description,
         category,
         platform,
         version,
-        icon_url: iconUrl,
-        preview_url: previewUrl,
-        screenshots,
+        icon_url: storedIconValue,
+        icon_file_id: isTelegramFileId(storedIconValue) ? storedIconValue : null,
+        preview_url: storedPreviewValue,
+        screenshots: screenshotsParam,
         action_url: actionUrl,
-        features,
+        features: featuresParam,
         requirements,
         updated_at: now,
       };
 
       if (adminCaller) {
         if (body?.isFeatured !== undefined) {
-          updatePayload.is_featured = Boolean(body.isFeatured);
+          candidateUpdates.is_featured = Boolean(body.isFeatured);
         }
-        if (body?.status === 'approved' || body?.status === 'pending' || body?.status === 'rejected') {
-          updatePayload.status = body.status;
+        if (
+          body?.status === 'approved' ||
+          body?.status === 'pending' ||
+          body?.status === 'rejected'
+        ) {
+          candidateUpdates.status = body.status;
         }
       }
 
-      const { data, error } = await supabase
-        .from('store_products')
-        .update(updatePayload)
-        .eq('id', id)
-        .select('*')
-        .single();
+      const setClauses: string[] = [];
+      const vals: unknown[] = [];
+      let paramIdx = 1;
 
-      if (error || !data) {
-        res.status(500).json({ error: error?.message || 'Yangilashda xatolik.' });
+      for (const [col, val] of Object.entries(candidateUpdates)) {
+        if (!appCols.has(col)) continue;
+        const dt = appCols.get(col)?.dataType;
+        const cast = dt === 'jsonb' ? '::jsonb' : dt === 'json' ? '::json' : '';
+        setClauses.push(`${col} = $${paramIdx}${cast}`);
+        vals.push(val);
+        paramIdx += 1;
+      }
+
+      vals.push(id);
+      const rows = (await sql.query(
+        `UPDATE store_apps
+         SET ${setClauses.join(', ')}
+         WHERE id::text = $${paramIdx}
+         RETURNING *`,
+        vals
+      )) as Array<Record<string, unknown>>;
+
+      if (!rows[0]) {
+        res.status(500).json({ error: 'Yangilashda xatolik.' });
         return;
       }
 
       res.json({
-        supabaseConfigured: true,
-        product: mapProductRow(data as Record<string, unknown>),
+        dbConfigured: true,
+        product: mapProductRow(rows[0]),
       });
     } catch {
-      res.status(500).json({ error: 'Supabase bilan aloqa xatosi.' });
+      res.status(500).json({ error: 'Ma’lumotlar bazasi bilan aloqa xatosi.' });
     }
   });
 
@@ -1108,19 +1637,21 @@ async function startServer(): Promise<void> {
     }
     const id = String(req.params.id || '').trim();
     const callerTg = resolveCallerTelegramId(req);
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.json({ supabaseConfigured: false, ok: true });
+    const sql = getSql();
+    if (!sql) {
+      res.json({ dbConfigured: false, ok: true });
       return;
     }
 
     try {
+      await ensureSchemaMeta(sql);
       if (!isSuperAdminRequest(req)) {
-        const { data: existing } = await supabase
-          .from('store_products')
-          .select('developer_telegram_id')
-          .eq('id', id)
-          .maybeSingle();
+        const rows = (await sql`
+          SELECT developer_telegram_id FROM store_apps
+          WHERE id::text = ${id}
+          LIMIT 1
+        `) as Array<Record<string, unknown>>;
+        const existing = rows[0];
 
         if (
           !existing ||
@@ -1132,8 +1663,8 @@ async function startServer(): Promise<void> {
         }
       }
 
-      await supabase.from('store_products').delete().eq('id', id);
-      res.json({ supabaseConfigured: true, ok: true });
+      await sql`DELETE FROM store_apps WHERE id::text = ${id}`;
+      res.json({ dbConfigured: true, ok: true });
     } catch {
       res.status(500).json({ error: 'O‘chirishda xatolik.' });
     }
@@ -1144,10 +1675,10 @@ async function startServer(): Promise<void> {
       res.status(403).json({ error: 'Faqat Super Admin uchun ruxsat.' });
       return;
     }
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    const sql = getSql();
+    if (!sql) {
       res.json({
-        supabaseConfigured: false,
+        dbConfigured: false,
         pendingDevelopers: [],
         pendingProducts: [],
       });
@@ -1155,26 +1686,27 @@ async function startServer(): Promise<void> {
     }
 
     try {
-      const [{ data: devs }, { data: prods }] = await Promise.all([
-        supabase
-          .from('store_developers')
-          .select('*')
-          .eq('status', 'pending')
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('store_products')
-          .select('*')
-          .eq('status', 'pending')
-          .order('created_at', { ascending: false }),
+      await ensureSchemaMeta(sql);
+      const [devs, prods] = await Promise.all([
+        sql`
+          SELECT * FROM waney_users
+          WHERE status = 'pending'
+          ORDER BY created_at DESC
+        `,
+        sql`
+          SELECT * FROM store_apps
+          WHERE status = 'pending'
+          ORDER BY created_at DESC
+        `,
       ]);
 
       res.json({
-        supabaseConfigured: true,
-        pendingDevelopers: (devs ?? []).map((row) =>
-          mapDeveloperRow(row as Record<string, unknown>)
+        dbConfigured: true,
+        pendingDevelopers: (devs as Array<Record<string, unknown>>).map((row) =>
+          mapDeveloperRow(row)
         ),
-        pendingProducts: (prods ?? []).map((row) =>
-          mapProductRow(row as Record<string, unknown>)
+        pendingProducts: (prods as Array<Record<string, unknown>>).map((row) =>
+          mapProductRow(row)
         ),
       });
     } catch {
@@ -1194,29 +1726,32 @@ async function startServer(): Promise<void> {
       const telegramId = String(body?.telegramId ?? '').trim();
       const status = body?.status === 'approved' ? 'approved' : 'rejected';
 
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        res.json({ supabaseConfigured: false, ok: true });
+      const sql = getSql();
+      if (!sql) {
+        res.json({ dbConfigured: false, ok: true });
         return;
       }
 
       try {
-        const { data, error } = await supabase
-          .from('store_developers')
-          .update({ status, updated_at: new Date().toISOString() })
-          .eq('telegram_id', telegramId)
-          .select('*')
-          .maybeSingle();
+        const meta = await ensureSchemaMeta(sql);
+        const now = new Date().toISOString();
+        const rows = meta.waneyUsers.has('updated_at')
+          ? ((await sql`
+              UPDATE waney_users
+              SET status = ${status}, updated_at = ${now}
+              WHERE telegram_id::text = ${telegramId}
+              RETURNING *
+            `) as Array<Record<string, unknown>>)
+          : ((await sql`
+              UPDATE waney_users
+              SET status = ${status}
+              WHERE telegram_id::text = ${telegramId}
+              RETURNING *
+            `) as Array<Record<string, unknown>>);
 
-        if (error) {
-          res.status(500).json({ error: error.message });
-          return;
-        }
         res.json({
-          supabaseConfigured: true,
-          developer: data
-            ? mapDeveloperRow(data as Record<string, unknown>)
-            : null,
+          dbConfigured: true,
+          developer: rows[0] ? mapDeveloperRow(rows[0]) : null,
         });
       } catch {
         res.status(500).json({ error: 'Statusni yangilashda xatolik.' });
@@ -1236,27 +1771,32 @@ async function startServer(): Promise<void> {
       const productId = String(body?.productId ?? '').trim();
       const status = body?.status === 'approved' ? 'approved' : 'rejected';
 
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        res.json({ supabaseConfigured: false, ok: true });
+      const sql = getSql();
+      if (!sql) {
+        res.json({ dbConfigured: false, ok: true });
         return;
       }
 
       try {
-        const { data, error } = await supabase
-          .from('store_products')
-          .update({ status, updated_at: new Date().toISOString() })
-          .eq('id', productId)
-          .select('*')
-          .maybeSingle();
+        const meta = await ensureSchemaMeta(sql);
+        const now = new Date().toISOString();
+        const rows = meta.storeApps.has('updated_at')
+          ? ((await sql`
+              UPDATE store_apps
+              SET status = ${status}, updated_at = ${now}
+              WHERE id::text = ${productId}
+              RETURNING *
+            `) as Array<Record<string, unknown>>)
+          : ((await sql`
+              UPDATE store_apps
+              SET status = ${status}
+              WHERE id::text = ${productId}
+              RETURNING *
+            `) as Array<Record<string, unknown>>);
 
-        if (error) {
-          res.status(500).json({ error: error.message });
-          return;
-        }
         res.json({
-          supabaseConfigured: true,
-          product: data ? mapProductRow(data as Record<string, unknown>) : null,
+          dbConfigured: true,
+          product: rows[0] ? mapProductRow(rows[0]) : null,
         });
       } catch {
         res.status(500).json({ error: 'Mahsulot statusini yangilashda xatolik.' });

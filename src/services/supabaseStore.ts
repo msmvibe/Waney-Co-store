@@ -1,4 +1,3 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   DeveloperRegistrationInput,
   ModerationStatus,
@@ -160,10 +159,10 @@ export async function fetchApprovedRemoteProducts(): Promise<
     });
     if (!res.ok) return null;
     const data = (await res.json()) as {
-      supabaseConfigured?: boolean;
+      dbConfigured?: boolean;
       products?: StoreProduct[];
     };
-    if (data.supabaseConfigured && Array.isArray(data.products)) {
+    if (data.dbConfigured && Array.isArray(data.products)) {
       return data.products;
     }
     return null;
@@ -195,11 +194,11 @@ export async function fetchDeveloperStatus(
     );
     if (res.ok) {
       const data = (await res.json()) as {
-        supabaseConfigured?: boolean;
+        dbConfigured?: boolean;
         developer?: StoreDeveloper | null;
         products?: StoreProduct[];
       };
-      if (data.supabaseConfigured) {
+      if (data.dbConfigured) {
         if (data.developer) {
           upsertLocalDeveloper(data.developer);
         }
@@ -228,7 +227,7 @@ export async function submitDeveloperApplication(
       body: JSON.stringify(input),
     });
     const data = (await res.json()) as {
-      supabaseConfigured?: boolean;
+      dbConfigured?: boolean;
       developer?: StoreDeveloper;
       error?: string;
     };
@@ -260,21 +259,6 @@ export async function submitDeveloperApplication(
   return { developer: fallbackDev };
 }
 
-let browserSupabaseClient: SupabaseClient | null | undefined;
-
-function getBrowserSupabaseClient(): SupabaseClient | null {
-  if (browserSupabaseClient !== undefined) return browserSupabaseClient;
-  const url = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
-  const key = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
-  if (!url || !key) {
-    browserSupabaseClient = null;
-    return null;
-  }
-  browserSupabaseClient = createClient(url, key, {
-    auth: { persistSession: false },
-  });
-  return browserSupabaseClient;
-}
 
 function getSafeImageExtension(file: File): string {
   const fromName = (file.name.split('.').pop() || '')
@@ -309,7 +293,8 @@ function canvasToBlob(
 async function compressImageWithCanvas(
   file: File,
   maxDimension = 900,
-  quality = 0.7
+  quality = 0.75,
+  preservePngAlpha = false
 ): Promise<File> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return file;
@@ -342,8 +327,15 @@ async function compressImageWithCanvas(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    let compressedBlob = await canvasToBlob(canvas, 'image/webp', quality);
-    if (!compressedBlob || compressedBlob.type !== 'image/webp') {
+    let compressedBlob: Blob | null = null;
+    if (preservePngAlpha && file.type === 'image/png') {
+      const pngBlob = await canvasToBlob(canvas, 'image/png', 0.9);
+      if (pngBlob && pngBlob.size <= 350 * 1024) {
+        compressedBlob = pngBlob;
+      }
+    }
+
+    if (!compressedBlob) {
       ctx.save();
       ctx.globalCompositeOperation = 'destination-over';
       ctx.fillStyle = '#ffffff';
@@ -354,8 +346,8 @@ async function compressImageWithCanvas(
 
     if (!compressedBlob) return file;
 
-    const outMime = compressedBlob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
-    const outExt = outMime === 'image/webp' ? 'webp' : 'jpg';
+    const outMime = compressedBlob.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    const outExt = outMime === 'image/png' ? 'png' : 'jpg';
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
     return new File([compressedBlob], `${baseName}.${outExt}`, {
       type: outMime,
@@ -390,16 +382,22 @@ export async function uploadStoreMediaFile(
   }
 
   const maxDim = kind === 'icon' ? 512 : 900;
-  const preparedFile = await compressImageWithCanvas(file, maxDim, 0.7);
+  const preparedFile = await compressImageWithCanvas(
+    file,
+    maxDim,
+    0.75,
+    kind === 'icon'
+  );
   const safeExt = getSafeImageExtension(preparedFile);
 
-  // 1. Try server-side upload to Supabase Storage first
+  // 1. Upload compressed image buffer to Telegram Media Vault via backend
   try {
     const res = await fetch('/api/store/upload-media', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
-        'Content-Type': preparedFile.type || `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`,
+        'Content-Type':
+          preparedFile.type || `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`,
         'X-Media-Kind': kind,
         'X-File-Ext': safeExt,
         'X-Requested-With': 'XMLHttpRequest',
@@ -408,48 +406,24 @@ export async function uploadStoreMediaFile(
       body: preparedFile,
     });
 
-    if (res.ok) {
-      const data = (await res.json()) as {
-        supabaseConfigured?: boolean;
-        url?: string | null;
-      };
-      if (data.supabaseConfigured && data.url) {
-        return { url: data.url };
-      }
+    const data = (await res.json().catch(() => ({}))) as {
+      configured?: boolean;
+      url?: string | null;
+      error?: string;
+    };
+
+    if (res.ok && data.configured && data.url) {
+      return { url: data.url };
+    }
+
+    if (!res.ok && data.error) {
+      return { url: null, error: data.error };
     }
   } catch {
-    // Continue to direct client SDK or data URL fallback
+    // Fall back to compressed local data URL when offline or unconfigured
   }
 
-  // 2. Try direct browser Supabase Storage upload if VITE_SUPABASE_* keys are set
-  try {
-    const browserSupabase = getBrowserSupabaseClient();
-    if (browserSupabase) {
-      const ownerPrefix = callerTelegramId
-        ? `dev-${callerTelegramId.replace(/[^0-9]/g, '')}`
-        : 'uploads';
-      const randomHex = Math.random().toString(16).slice(2, 10);
-      const objectPath = `${ownerPrefix}/${kind}-${Date.now()}-${randomHex}.${safeExt}`;
-      const { error: uploadErr } = await browserSupabase.storage
-        .from('store-media')
-        .upload(objectPath, preparedFile, {
-          contentType: preparedFile.type || `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`,
-          upsert: false,
-        });
-      if (!uploadErr) {
-        const { data: pub } = browserSupabase.storage
-          .from('store-media')
-          .getPublicUrl(objectPath);
-        if (pub?.publicUrl) {
-          return { url: pub.publicUrl };
-        }
-      }
-    }
-  } catch {
-    // Continue to data URL fallback
-  }
-
-  // 3. Guaranteed instant fallback: compressed lightweight data URL (50-90 KB)
+  // 2. Fallback when Media Vault env vars are not configured in preview
   try {
     const dataUrl = await readFileAsDataUrl(preparedFile);
     if (dataUrl) {
@@ -494,7 +468,7 @@ export async function submitDeveloperFreeProduct(
       body: JSON.stringify(payload),
     });
     const data = (await res.json()) as {
-      supabaseConfigured?: boolean;
+      dbConfigured?: boolean;
       product?: StoreProduct;
       error?: string;
     };
@@ -551,7 +525,7 @@ export async function updateDeveloperFreeProduct(
       }
     );
     const data = (await res.json()) as {
-      supabaseConfigured?: boolean;
+      dbConfigured?: boolean;
       product?: StoreProduct;
       error?: string;
     };
@@ -616,11 +590,11 @@ export async function fetchPendingModerationQueue(
     });
     if (res.ok) {
       const data = (await res.json()) as {
-        supabaseConfigured?: boolean;
+        dbConfigured?: boolean;
         pendingDevelopers?: StoreDeveloper[];
         pendingProducts?: StoreProduct[];
       };
-      if (data.supabaseConfigured) {
+      if (data.dbConfigured) {
         return {
           pendingDevelopers: data.pendingDevelopers ?? [],
           pendingProducts: data.pendingProducts ?? [],
