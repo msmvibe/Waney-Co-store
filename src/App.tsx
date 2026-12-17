@@ -338,15 +338,50 @@ export default function App() {
   }, [approvedProducts]);
 
   const handleAddProduct = (input: ProductInput) => {
-    setProducts(localProductRepository.addProduct(input));
+    const optimistic = localProductRepository.addProduct({
+      ...input,
+      source: input.source ?? 'official',
+      status: 'approved',
+    });
+    const tempId = optimistic[0]?.id;
+    setProducts(optimistic);
+    void submitDeveloperFreeProduct(
+      {
+        ...input,
+        source: input.source ?? 'official',
+        status: 'approved',
+      },
+      SUPER_ADMIN_TELEGRAM_ID
+    ).then((res) => {
+      if (res.product) {
+        if (tempId && tempId !== res.product.id) {
+          setProducts(localProductRepository.deleteProduct(tempId));
+        } else {
+          setProducts(res.allProducts);
+        }
+      }
+    });
   };
 
   const handleUpdateProduct = (id: string, input: ProductInput) => {
     setProducts(localProductRepository.updateProduct(id, input));
+    void updateDeveloperFreeProduct(
+      id,
+      {
+        ...input,
+        status: input.status ?? 'approved',
+      },
+      SUPER_ADMIN_TELEGRAM_ID
+    ).then((res) => {
+      if (res.product) {
+        setProducts(res.allProducts);
+      }
+    });
   };
 
   const handleDeleteProduct = (id: string) => {
     setProducts(localProductRepository.deleteProduct(id));
+    void removeDeveloperProduct(id, SUPER_ADMIN_TELEGRAM_ID);
     setReviews(localReviewRepository.deleteReviewsForProduct(id));
     if (selectedProductId === id) {
       setSelectedProductId(null);

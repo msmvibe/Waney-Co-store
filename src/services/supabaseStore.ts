@@ -390,9 +390,9 @@ export async function uploadStoreMediaFile(
   );
   const safeExt = getSafeImageExtension(preparedFile);
 
-  // 1. Upload compressed image buffer to Telegram Media Vault via backend
+  // 1. Upload compressed image buffer to Telegram Media Vault via /api/upload
   try {
-    const res = await fetch('/api/store/upload-media', {
+    const res = await fetch('/api/upload', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {

@@ -86,14 +86,6 @@ function createInitialForm(
   };
 }
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   editingProduct,
@@ -157,8 +149,8 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     });
   };
 
-  const processIconFiles = async (files: FileList | null) => {
-    const file = files?.[0];
+  const processIconFiles = async (files: File[]) => {
+    const file = files[0];
     if (
       !file ||
       (!file.type.startsWith('image/') &&
@@ -177,8 +169,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       if (res.url) {
         setFormState((prev) => ({ ...prev, iconUrl: res.url! }));
       } else {
-        const dataUrl = await fileToDataUrl(file);
-        setFormState((prev) => ({ ...prev, iconUrl: dataUrl }));
+        setFormError(res.error || 'Ikonka faylini yuklab bo‘lmadi.');
       }
     } catch {
       setFormError('Ikonka faylini o‘qishda xatolik yuz berdi.');
@@ -187,14 +178,14 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
     }
   };
 
-  const processScreenshotFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  const processScreenshotFiles = async (files: File[]) => {
+    if (files.length === 0) return;
     const remaining = Math.max(0, 3 - screenshots.length);
     if (remaining === 0) {
       setFormError('Maksimal 3 ta skrinshot qo‘shish mumkin.');
       return;
     }
-    const imageFiles = Array.from(files)
+    const imageFiles = files
       .filter(
         (f) =>
           f.type !== 'image/svg+xml' &&
@@ -203,26 +194,27 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
             /\.(png|jpe?g|webp|gif|avif|heic|heif)$/i.test(f.name))
       )
       .slice(0, remaining);
-    if (imageFiles.length === 0) return;
+    if (imageFiles.length === 0) {
+      setFormError('Iltimos, PNG, JPG yoki WEBP formatidagi rasm tanlang.');
+      return;
+    }
     setIsUploadingShot(true);
     setFormError('');
     try {
-      const uploaded: string[] = [];
       for (const file of imageFiles) {
         const res = await uploadStoreMediaFile(
           file,
           'screenshot',
           SUPER_ADMIN_TELEGRAM_ID
         );
-        if (res.url) {
-          uploaded.push(res.url);
-        } else {
-          uploaded.push(await fileToDataUrl(file));
+        if (!res.url) {
+          setFormError(res.error || 'Skrinshot faylini yuklab bo‘lmadi.');
+          break;
         }
+        setScreenshots((prev) => [...prev, res.url!].slice(0, 3));
       }
-      setScreenshots((prev) => [...prev, ...uploaded].slice(0, 3));
     } catch {
-      setFormError('Skrinshot faylini o‘qishda xatolik yuz berdi.');
+      setFormError('Skrinshot faylini yuklashda xatolik yuz berdi.');
     } finally {
       setIsUploadingShot(false);
     }
@@ -517,7 +509,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsIconDragging(false);
-                  void processIconFiles(e.dataTransfer.files);
+                  void processIconFiles(Array.from(e.dataTransfer.files ?? []));
                 }}
                 className={`rounded-xl border border-dashed p-3.5 transition-colors flex flex-col sm:flex-row sm:items-center gap-3.5 ${
                   isIconDragging
@@ -559,8 +551,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                         accept="image/*"
                         disabled={isUploadingIcon}
                         onChange={(e) => {
-                          void processIconFiles(e.target.files);
+                          const selected = Array.from(e.target.files ?? []);
                           e.target.value = '';
+                          void processIconFiles(selected);
                         }}
                         className="sr-only"
                       />
@@ -592,7 +585,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsShotsDragging(false);
-                  void processScreenshotFiles(e.dataTransfer.files);
+                  void processScreenshotFiles(Array.from(e.dataTransfer.files ?? []));
                 }}
                 className={`rounded-xl border border-dashed p-3.5 space-y-3 transition-colors ${
                   isShotsDragging
@@ -604,7 +597,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                   <div className="grid grid-cols-3 gap-2.5">
                     {parsedScreenshots.map((src, idx) => (
                       <div
-                        key={`${src.slice(0, 24)}-${idx}`}
+                        key={`${idx}-${src.slice(-16)}`}
                         className="relative aspect-video rounded-lg overflow-hidden border border-white/10 bg-[#131314]"
                       >
                         <img
@@ -651,8 +644,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                         multiple
                         disabled={isUploadingShot}
                         onChange={(e) => {
-                          void processScreenshotFiles(e.target.files);
+                          const selected = Array.from(e.target.files ?? []);
                           e.target.value = '';
+                          void processScreenshotFiles(selected);
                         }}
                         className="sr-only"
                       />

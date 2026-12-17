@@ -244,7 +244,7 @@ function getTelegramVaultConfig(): { botToken: string; channelId: string } | nul
 }
 
 function isTelegramFileId(value: string): boolean {
-  return /^[A-Za-z0-9_-]{18,220}$/.test(value);
+  return /^[A-Za-z0-9_=-]{18,220}$/.test(value);
 }
 
 function resolveCallerTelegramId(req: Request): string {
@@ -350,9 +350,14 @@ function sanitizeMediaUrl(raw: unknown): string {
 function toStoredMediaValue(raw: unknown): string {
   const val = String(raw ?? '').trim();
   if (!val) return '';
-  const proxyMatch = val.match(/^\/api\/media\/([A-Za-z0-9_-]{18,220})$/);
+  const proxyMatch = val.match(/^\/api\/media\/([^/?#]+)$/);
   if (proxyMatch) {
-    return proxyMatch[1];
+    try {
+      const decoded = decodeURIComponent(proxyMatch[1]);
+      if (isTelegramFileId(decoded)) return decoded;
+    } catch {
+      // Ignore malformed URI components
+    }
   }
   if (isTelegramFileId(val)) {
     return val;
@@ -1200,23 +1205,22 @@ app.use(express.json({ limit: '5mb' }));
     { filePath: string; expiresAt: number }
   >();
 
-  app.post(
-    '/api/store/upload-media',
-    express.raw({
-      type: ['image/*', 'application/octet-stream'],
-      limit: '12mb',
-    }),
-    async (req: Request, res: Response) => {
-      if (!verifySameOrigin(req)) {
-        res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
-        return;
-      }
+  const rawUploadParser = express.raw({
+    type: ['image/*', 'application/octet-stream'],
+    limit: '12mb',
+  });
 
-      const vault = getTelegramVaultConfig();
-      if (!vault) {
-        res.json({ configured: false, url: null });
-        return;
-      }
+  const handleUploadMedia = async (req: Request, res: Response): Promise<void> => {
+    if (!verifySameOrigin(req)) {
+      res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
+      return;
+    }
+
+    const vault = getTelegramVaultConfig();
+    if (!vault) {
+      res.json({ configured: false, url: null });
+      return;
+    }
 
       const callerTg = resolveCallerTelegramId(req);
       const adminCaller = isSuperAdminRequest(req);
@@ -1416,13 +1420,15 @@ app.use(express.json({ limit: '5mb' }));
           url: `/api/media/${encodeURIComponent(fileId)}`,
         });
       } catch (err) {
-        console.error('[POST /api/store/upload-media]', getErrorMessage(err));
+        console.error('[POST /api/upload]', getErrorMessage(err));
         res.status(502).json({
           error: 'Telegram Media Vault bilan aloqa xatosi.',
         });
       }
-    }
-  );
+  };
+
+  app.post('/api/upload', rawUploadParser, handleUploadMedia);
+  app.post('/api/store/upload-media', rawUploadParser, handleUploadMedia);
 
   app.get('/api/media/:fileId', async (req: Request, res: Response) => {
     const fileId = String(req.params.fileId || '').trim();

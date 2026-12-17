@@ -292,9 +292,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const handleScreenshotFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
+    const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!fileList || fileList.length === 0) return;
+    if (selectedFiles.length === 0) return;
 
     const remaining = Math.max(0, 3 - screenshots.length);
     if (remaining === 0) {
@@ -302,7 +302,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       return;
     }
 
-    const filesToUpload = Array.from(fileList)
+    const filesToUpload = selectedFiles
       .filter(
         (f) =>
           f.type !== 'image/svg+xml' &&
@@ -311,7 +311,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             /\.(png|jpe?g|webp|gif|avif|heic|heif)$/i.test(f.name))
       )
       .slice(0, remaining);
-    if (filesToUpload.length === 0) return;
+    if (filesToUpload.length === 0) {
+      setFormError('Iltimos, PNG, JPG yoki WEBP formatidagi rasm tanlang.');
+      return;
+    }
 
     setIsUploadingScreenshot(true);
     setFormError('');
@@ -319,17 +322,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       const callerId = isSuperAdmin
         ? SUPER_ADMIN_TELEGRAM_ID
         : activeTelegramId || developer?.telegramId || '';
-      const uploadedUrls: string[] = [];
       for (const file of filesToUpload) {
         const res = await uploadStoreMediaFile(file, 'screenshot', callerId);
         if (!res.url) {
           setFormError(res.error || 'Skrinshot faylini yuklab bo‘lmadi.');
           break;
         }
-        uploadedUrls.push(res.url);
-      }
-      if (uploadedUrls.length > 0) {
-        setScreenshots((prev) => [...prev, ...uploadedUrls].slice(0, 3));
+        setScreenshots((prev) => [...prev, res.url!].slice(0, 3));
       }
     } finally {
       setIsUploadingScreenshot(false);
@@ -658,7 +657,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {screenshots.map((shotUrl, idx) => (
                 <div
-                  key={`${shotUrl.slice(0, 24)}-${idx}`}
+                  key={`${idx}-${shotUrl.slice(-16)}`}
                   className="relative aspect-video rounded-xl overflow-hidden border border-[#DADCE0] bg-white"
                 >
                   <img
