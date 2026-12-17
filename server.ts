@@ -1383,13 +1383,13 @@ app.use(express.json({ limit: '5mb' }));
           `Waney & Co Store | ${mediaKind} | ${adminCaller ? SUPER_ADMIN_TELEGRAM_ID : callerTg}`
         );
         formData.append(
-          'photo',
+          'document',
           new Blob([new Uint8Array(fileBuffer)], { type: resolvedContentType }),
           `${mediaKind}-${Date.now()}.${ext}`
         );
 
         const tgRes = await fetch(
-          `https://api.telegram.org/bot${vault.botToken}/sendPhoto`,
+          `https://api.telegram.org/bot${vault.botToken}/sendDocument`,
           {
             method: 'POST',
             body: formData,
@@ -1401,6 +1401,11 @@ app.use(express.json({ limit: '5mb' }));
           description?: string;
           result?: {
             message_id?: number;
+            document?: {
+              file_id?: string;
+              file_unique_id?: string;
+              file_size?: number;
+            };
             photo?: Array<{
               file_id?: string;
               file_unique_id?: string;
@@ -1409,8 +1414,16 @@ app.use(express.json({ limit: '5mb' }));
           };
         };
 
+        const doc = tgJson.result?.document;
         const photos = tgJson.result?.photo;
-        if (!tgRes.ok || !tgJson.ok || !Array.isArray(photos) || photos.length === 0) {
+        const uploadedMedia =
+          doc && doc.file_id
+            ? doc
+            : Array.isArray(photos) && photos.length > 0
+            ? photos[photos.length - 1]
+            : null;
+
+        if (!tgRes.ok || !tgJson.ok || !uploadedMedia?.file_id) {
           res.status(502).json({
             error:
               tgJson.description ||
@@ -1419,16 +1432,15 @@ app.use(express.json({ limit: '5mb' }));
           return;
         }
 
-        const bestPhoto = photos[photos.length - 1];
-        const fileId = String(bestPhoto.file_id || '').trim();
-        const fileUniqueId = String(bestPhoto.file_unique_id || '').trim();
+        const fileId = String(uploadedMedia.file_id || '').trim();
+        const fileUniqueId = String(uploadedMedia.file_unique_id || '').trim();
         const messageId =
           typeof tgJson.result?.message_id === 'number'
             ? tgJson.result.message_id
             : null;
         const storedSize =
-          typeof bestPhoto.file_size === 'number'
-            ? bestPhoto.file_size
+          typeof uploadedMedia.file_size === 'number'
+            ? uploadedMedia.file_size
             : fileBuffer.length;
 
         if (!isTelegramFileId(fileId)) {

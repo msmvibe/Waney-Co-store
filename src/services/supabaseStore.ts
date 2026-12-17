@@ -303,8 +303,8 @@ function canvasToBlob(
 
 async function compressImageWithCanvas(
   file: File,
-  maxDimension = 900,
-  quality = 0.75,
+  maxDimension = 1600,
+  quality = 0.92,
   preservePngAlpha = false
 ): Promise<File> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -340,9 +340,16 @@ async function compressImageWithCanvas(
 
     let compressedBlob: Blob | null = null;
     if (preservePngAlpha && file.type === 'image/png') {
-      const pngBlob = await canvasToBlob(canvas, 'image/png', 0.9);
-      if (pngBlob && pngBlob.size <= 350 * 1024) {
+      const pngBlob = await canvasToBlob(canvas, 'image/png', 0.92);
+      if (pngBlob && pngBlob.size <= 550 * 1024) {
         compressedBlob = pngBlob;
+      }
+    }
+
+    if (!compressedBlob) {
+      const webpBlob = await canvasToBlob(canvas, 'image/webp', quality);
+      if (webpBlob && webpBlob.type === 'image/webp') {
+        compressedBlob = webpBlob;
       }
     }
 
@@ -357,8 +364,14 @@ async function compressImageWithCanvas(
 
     if (!compressedBlob) return file;
 
-    const outMime = compressedBlob.type === 'image/png' ? 'image/png' : 'image/jpeg';
-    const outExt = outMime === 'image/png' ? 'png' : 'jpg';
+    const outMime =
+      compressedBlob.type === 'image/png'
+        ? 'image/png'
+        : compressedBlob.type === 'image/webp'
+        ? 'image/webp'
+        : 'image/jpeg';
+    const outExt =
+      outMime === 'image/png' ? 'png' : outMime === 'image/webp' ? 'webp' : 'jpg';
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
     return new File([compressedBlob], `${baseName}.${outExt}`, {
       type: outMime,
@@ -392,11 +405,11 @@ export async function uploadStoreMediaFile(
     };
   }
 
-  const maxDim = kind === 'icon' ? 512 : 900;
+  const maxDim = kind === 'icon' ? 512 : 1600;
   const preparedFile = await compressImageWithCanvas(
     file,
     maxDim,
-    0.75,
+    0.92,
     kind === 'icon'
   );
   const safeExt = getSafeImageExtension(preparedFile);
