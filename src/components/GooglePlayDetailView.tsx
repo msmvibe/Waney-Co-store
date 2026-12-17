@@ -18,7 +18,11 @@ import {
   type StoreProduct,
 } from '../types/product';
 import type { Translations } from '../i18n/translations';
-import { HERO_BACKDROP_IMAGE } from '../services/productStore';
+import {
+  HERO_BACKDROP_IMAGE,
+  getProductPlatformBadges,
+  getSmartAppDownloadUrl,
+} from '../services/productStore';
 import { formatCompactCount } from '../services/analyticsStore';
 import { AppIcon } from './AppIcon';
 import { RatingsAndReviewsSection } from './RatingsAndReviewsSection';
@@ -51,6 +55,11 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const config = CATEGORY_CONFIG[product.category];
+  const smartDownloadUrl = getSmartAppDownloadUrl(product.id);
+  const platformBadges = useMemo(
+    () => getProductPlatformBadges(product),
+    [product]
+  );
 
   const galleryImages = useMemo(() => {
     const rawList =
@@ -215,35 +224,54 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
           </div>
 
           {/* Action Buttons Row */}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <a
-              href={product.actionUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => onTrackAction(product.id)}
-              className="inline-flex items-center justify-center bg-[#01875F] hover:bg-[#017553] rounded-lg px-8 py-2.5 text-sm text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F] focus-visible:ring-offset-2"
-            >
-              {config.actionLabel}
-            </a>
-
-            <button
-              type="button"
-              onClick={handleShare}
-              className="inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#01875F] hover:bg-[#E8F5E9]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F]"
-            >
-              <Share2 className="w-4 h-4" aria-hidden="true" />
-              <span>{t.shareButton}</span>
-            </button>
-
-            {copiedToast && (
-              <span
-                role="status"
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#01875F] bg-[#E8F5E9] px-3 py-1.5 rounded-lg"
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href={smartDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackAction(product.id)}
+                className="inline-flex items-center justify-center bg-[#01875F] hover:bg-[#017553] rounded-lg px-8 py-2.5 text-sm text-white font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F] focus-visible:ring-offset-2"
               >
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.linkCopied}</span>
-              </span>
+                {config.actionLabel}
+              </a>
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#01875F] hover:bg-[#E8F5E9]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F]"
+              >
+                <Share2 className="w-4 h-4" aria-hidden="true" />
+                <span>{t.shareButton}</span>
+              </button>
+
+              {copiedToast && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#01875F] bg-[#E8F5E9] px-3 py-1.5 rounded-lg"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.linkCopied}</span>
+                </span>
+              )}
+            </div>
+
+            {platformBadges.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {platformBadges.map((item) => (
+                  <a
+                    key={item.os}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onTrackAction(product.id)}
+                    className="inline-flex items-center px-2.5 py-1 rounded-md border border-[#E8EAED] bg-[#F8F9FA] hover:bg-[#E8F5E9] hover:border-[#01875F]/40 text-[11px] font-medium text-[#5F6368] hover:text-[#01875F] transition-colors"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </div>
             )}
           </div>
         </div>

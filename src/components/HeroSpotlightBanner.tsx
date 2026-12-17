@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CATEGORY_CONFIG, type StoreProduct } from '../types/product';
 import type { Translations } from '../i18n/translations';
-import { HERO_BACKDROP_IMAGE } from '../services/productStore';
+import {
+  HERO_BACKDROP_IMAGE,
+  getProductPlatformBadges,
+  getSmartAppDownloadUrl,
+} from '../services/productStore';
 import { AppIcon } from './AppIcon';
 
 interface HeroSpotlightBannerProps {
@@ -172,6 +176,7 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
 
   const activeProduct = slides[safeSlideIndex];
   const config = CATEGORY_CONFIG[activeProduct.category];
+  const activePlatformBadges = getProductPlatformBadges(activeProduct);
 
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -276,30 +281,52 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectProduct(activeProduct);
-                }}
-                className="inline-flex items-center justify-center h-10 px-6 rounded-full bg-white text-[#121316] hover:bg-zinc-100 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {t.detailsButton}
-              </button>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectProduct(activeProduct);
+                  }}
+                  className="inline-flex items-center justify-center h-10 px-6 rounded-full bg-white text-[#121316] hover:bg-zinc-100 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {t.detailsButton}
+                </button>
 
-              <a
-                href={activeProduct.actionUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onTrackAction(activeProduct.id);
-                }}
-                className="inline-flex items-center justify-center h-10 px-6 rounded-full bg-[#01875F] hover:bg-[#019B6D] text-xs sm:text-sm font-semibold text-white whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              >
-                {config.actionLabel}
-              </a>
+                <a
+                  href={getSmartAppDownloadUrl(activeProduct.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTrackAction(activeProduct.id);
+                  }}
+                  className="inline-flex items-center justify-center h-10 px-6 rounded-full bg-[#01875F] hover:bg-[#019B6D] text-xs sm:text-sm font-semibold text-white whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  {config.actionLabel}
+                </a>
+              </div>
+
+              {activePlatformBadges.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activePlatformBadges.map((item) => (
+                    <a
+                      key={item.os}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTrackAction(activeProduct.id);
+                      }}
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-white/15 bg-white/[0.06] hover:bg-[#01875F]/25 hover:border-[#34D399]/50 text-[11px] font-medium text-zinc-200 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

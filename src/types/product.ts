@@ -57,6 +57,9 @@ export interface StoreProduct {
   screenshots?: string[];
   accentTint?: string;
   actionUrl: string;
+  androidUrl?: string;
+  windowsUrl?: string;
+  macUrl?: string;
   features: string[];
   requirements: string;
   isFeatured: boolean;
@@ -83,6 +86,9 @@ export interface ProductInput {
   screenshots?: string[];
   accentTint?: string;
   actionUrl: string;
+  androidUrl?: string;
+  windowsUrl?: string;
+  macUrl?: string;
   features: string[];
   requirements: string;
   isFeatured: boolean;

@@ -238,3 +238,55 @@ export const localProductRepository: ProductRepository = {
     return INITIAL_DEMO_PRODUCTS;
   },
 };
+
+export interface PlatformDownloadOption {
+  os: 'android' | 'windows' | 'mac' | 'web';
+  label: 'Android' | 'Windows' | 'macOS' | 'Web';
+  href: string;
+}
+
+export function getSmartAppDownloadUrl(
+  productId: string,
+  os?: 'android' | 'windows' | 'mac' | 'web'
+): string {
+  const base = `/api/download/app/${encodeURIComponent(productId)}`;
+  return os ? `${base}?os=${os}` : base;
+}
+
+export function getProductPlatformBadges(
+  product: Pick<
+    StoreProduct,
+    'id' | 'actionUrl' | 'androidUrl' | 'windowsUrl' | 'macUrl'
+  >
+): PlatformDownloadOption[] {
+  const list: PlatformDownloadOption[] = [];
+  if (product.androidUrl) {
+    list.push({
+      os: 'android',
+      label: 'Android',
+      href: getSmartAppDownloadUrl(product.id, 'android'),
+    });
+  }
+  if (product.windowsUrl) {
+    list.push({
+      os: 'windows',
+      label: 'Windows',
+      href: getSmartAppDownloadUrl(product.id, 'windows'),
+    });
+  }
+  if (product.macUrl) {
+    list.push({
+      os: 'mac',
+      label: 'macOS',
+      href: getSmartAppDownloadUrl(product.id, 'mac'),
+    });
+  }
+  if (product.actionUrl) {
+    list.push({
+      os: 'web',
+      label: 'Web',
+      href: getSmartAppDownloadUrl(product.id, 'web'),
+    });
+  }
+  return list.length > 1 ? list : [];
+}

@@ -33,7 +33,7 @@ const WANEY_USERS_SELECT_COLUMNS =
   'id, telegram_id, full_name, studio_name, telegram_username, phone_number, bio, role, status, created_at, updated_at';
 
 const STORE_APPS_SELECT_COLUMNS =
-  'id, title, tagline, description, category, platform, version, icon_url, icon_file_id, preview_url, screenshot_url, screenshots, action_url, features, requirements, is_featured, is_spotlight, downloads_count, source, author_name, author_telegram, developer_telegram_id, developer_id, status, created_at, updated_at';
+  'id, title, tagline, description, category, platform, version, icon_url, icon_file_id, preview_url, screenshot_url, screenshots, action_url, app_url, android_url, windows_url, mac_url, features, requirements, is_featured, is_spotlight, downloads_count, source, author_name, author_telegram, developer_telegram_id, developer_id, status, created_at, updated_at';
 
 let cachedSqlUrl = '';
 let cachedSqlClient: SqlClient | null = null;
@@ -126,6 +126,10 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
         screenshot_url TEXT,
         screenshots JSONB NOT NULL DEFAULT '[]'::jsonb,
         action_url TEXT NOT NULL DEFAULT '',
+        app_url TEXT,
+        android_url TEXT,
+        windows_url TEXT,
+        mac_url TEXT,
         features JSONB NOT NULL DEFAULT '[]'::jsonb,
         requirements TEXT NOT NULL DEFAULT '',
         is_featured BOOLEAN NOT NULL DEFAULT FALSE,
@@ -192,6 +196,10 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
           ADD COLUMN IF NOT EXISTS screenshot_url TEXT,
           ADD COLUMN IF NOT EXISTS screenshots JSONB NOT NULL DEFAULT '[]'::jsonb,
           ADD COLUMN IF NOT EXISTS action_url TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS app_url TEXT,
+          ADD COLUMN IF NOT EXISTS android_url TEXT,
+          ADD COLUMN IF NOT EXISTS windows_url TEXT,
+          ADD COLUMN IF NOT EXISTS mac_url TEXT,
           ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '[]'::jsonb,
           ADD COLUMN IF NOT EXISTS requirements TEXT NOT NULL DEFAULT '',
           ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT FALSE,
@@ -498,6 +506,11 @@ function mapProductRow(row: Record<string, unknown>) {
   const rawIcon = row.icon_url ?? row.icon_file_id ?? '';
   const features = parseArrayColumn(row.features).map(String);
 
+  const safeOptUrl = (v: unknown): string | undefined => {
+    const s = String(v ?? '').trim();
+    return s && /^https?:\/\/[^\s]+$/i.test(s) ? s : undefined;
+  };
+
   return {
     id: String(row.id ?? ''),
     title: String(row.title ?? ''),
@@ -510,7 +523,10 @@ function mapProductRow(row: Record<string, unknown>) {
     previewUrl,
     screenshotUrl: sanitizeMediaUrl(row.screenshot_url) || undefined,
     screenshots,
-    actionUrl: String(row.action_url ?? ''),
+    actionUrl: String(row.action_url ?? row.app_url ?? ''),
+    androidUrl: safeOptUrl(row.android_url),
+    windowsUrl: safeOptUrl(row.windows_url),
+    macUrl: safeOptUrl(row.mac_url),
     features,
     requirements: String(row.requirements ?? ''),
     isFeatured: Boolean(row.is_featured || row.is_spotlight),
@@ -1700,6 +1716,94 @@ app.use(express.json({ limit: '5mb' }));
     }
   });
 
+  app.get('/api/download/app/:id', async (req: Request, res: Response) => {
+    const appId = String(req.params.id || '').trim();
+    if (!appId) {
+      res.status(400).json({ error: 'Ilova identifikatori kiritilmadi.' });
+      return;
+    }
+
+    const sql = getSql();
+    if (!sql) {
+      res.status(503).json({ error: 'Ma’lumotlar bazasi ulanmagan.' });
+      return;
+    }
+
+    try {
+      await ensureTables(sql);
+      const rows = (await sql.query(
+        `SELECT id, action_url, app_url, android_url, windows_url, mac_url
+         FROM store_apps
+         WHERE id::text = $1
+         LIMIT 1`,
+        [appId]
+      )) as Array<Record<string, unknown>>;
+
+      const row = rows[0];
+      if (!row) {
+        res.status(404).json({ error: 'Ilova topilmadi.' });
+        return;
+      }
+
+      const pickSafeHttpUrl = (raw: unknown): string => {
+        const s = String(raw ?? '').trim();
+        return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
+      };
+
+      const androidUrl = pickSafeHttpUrl(row.android_url);
+      const windowsUrl = pickSafeHttpUrl(row.windows_url);
+      const macUrl = pickSafeHttpUrl(row.mac_url);
+      const defaultUrl =
+        pickSafeHttpUrl(row.action_url) || pickSafeHttpUrl(row.app_url);
+
+      const osOverride =
+        typeof req.query.os === 'string'
+          ? req.query.os.trim().toLowerCase()
+          : '';
+      const ua = String(req.headers['user-agent'] || '').toLowerCase();
+
+      const detectedOs =
+        osOverride === 'android' ||
+        osOverride === 'windows' ||
+        osOverride === 'mac' ||
+        osOverride === 'macos' ||
+        osOverride === 'web'
+          ? osOverride === 'macos'
+            ? 'mac'
+            : osOverride
+          : /android/i.test(ua)
+          ? 'android'
+          : /windows nt|win32|win64/i.test(ua)
+          ? 'windows'
+          : !/iphone|ipad|ipod/i.test(ua) && /macintosh|mac os x/i.test(ua)
+          ? 'mac'
+          : 'web';
+
+      let targetUrl = '';
+      if (detectedOs === 'android' && androidUrl) {
+        targetUrl = androidUrl;
+      } else if (detectedOs === 'windows' && windowsUrl) {
+        targetUrl = windowsUrl;
+      } else if (detectedOs === 'mac' && macUrl) {
+        targetUrl = macUrl;
+      } else if (defaultUrl) {
+        targetUrl = defaultUrl;
+      } else {
+        targetUrl = androidUrl || windowsUrl || macUrl;
+      }
+
+      if (!targetUrl) {
+        res.status(404).json({ error: 'Yuklab olish havolasi topilmadi.' });
+        return;
+      }
+
+      res.redirect(302, targetUrl);
+    } catch (err) {
+      console.error('[GET /api/download/app/:id]', getErrorMessage(err));
+      res.status(500).json({ error: 'Yuklab olish havolasiga yo‘naltirishda xatolik.' });
+    }
+  });
+
   app.post('/api/store/products', async (req: Request, res: Response) => {
     if (!verifySameOrigin(req)) {
       res.status(403).json({ error: 'Noto‘g‘ri manba so‘rovi.' });
@@ -1726,6 +1830,9 @@ app.use(express.json({ limit: '5mb' }));
     const storedPreviewValue =
       toStoredMediaValue(body?.previewUrl) || storedScreenshots[0] || '';
     const actionUrl = String(body?.actionUrl ?? '').trim();
+    const rawAndroidUrl = String(body?.androidUrl ?? '').trim();
+    const rawWindowsUrl = String(body?.windowsUrl ?? '').trim();
+    const rawMacUrl = String(body?.macUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
       : [tagline];
@@ -1733,9 +1840,20 @@ app.use(express.json({ limit: '5mb' }));
     const authorName = String(body?.authorName ?? 'Developer').trim();
     const authorTelegram = String(body?.authorTelegram ?? '').trim();
 
-    if (!title || !tagline || !/^https?:\/\//i.test(actionUrl)) {
+    if (!title || !tagline || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
       res.status(400).json({
         error: 'Mahsulot nomi, ta’rifi va to‘g‘ri https:// havolasini kiriting.',
+      });
+      return;
+    }
+
+    if (
+      (rawAndroidUrl && !/^https?:\/\/[^\s]+$/i.test(rawAndroidUrl)) ||
+      (rawWindowsUrl && !/^https?:\/\/[^\s]+$/i.test(rawWindowsUrl)) ||
+      (rawMacUrl && !/^https?:\/\/[^\s]+$/i.test(rawMacUrl))
+    ) {
+      res.status(400).json({
+        error: 'Platforma havolalari faqat to‘g‘ri http:// yoki https:// formatida bo‘lishi kerak.',
       });
       return;
     }
@@ -1779,6 +1897,10 @@ app.use(express.json({ limit: '5mb' }));
           preview_url: storedPreviewValue,
           screenshots: storedScreenshots,
           action_url: actionUrl,
+          app_url: actionUrl,
+          android_url: rawAndroidUrl || null,
+          windows_url: rawWindowsUrl || null,
+          mac_url: rawMacUrl || null,
           features,
           requirements,
           is_featured: resolvedFeatured,
@@ -1953,6 +2075,10 @@ app.use(express.json({ limit: '5mb' }));
         ['screenshot_url', storedScreenshots[0] || storedPreviewValue || null, ''],
         ['screenshots', screenshotsFormatted.value, screenshotsFormatted.cast],
         ['action_url', actionUrl, ''],
+        ['app_url', actionUrl, ''],
+        ['android_url', rawAndroidUrl || null, ''],
+        ['windows_url', rawWindowsUrl || null, ''],
+        ['mac_url', rawMacUrl || null, ''],
         ['features', featuresFormatted.value, featuresFormatted.cast],
         ['requirements', requirements, ''],
         ['is_featured', resolvedFeatured, ''],
@@ -2034,14 +2160,28 @@ app.use(express.json({ limit: '5mb' }));
     const storedPreviewValue =
       toStoredMediaValue(body?.previewUrl) || storedScreenshots[0] || '';
     const actionUrl = String(body?.actionUrl ?? '').trim();
+    const rawAndroidUrl = String(body?.androidUrl ?? '').trim();
+    const rawWindowsUrl = String(body?.windowsUrl ?? '').trim();
+    const rawMacUrl = String(body?.macUrl ?? '').trim();
     const features = Array.isArray(body?.features)
       ? body.features.map(String)
       : [tagline];
     const requirements = String(body?.requirements ?? platform).trim();
 
-    if (!title || !tagline || !/^https?:\/\//i.test(actionUrl)) {
+    if (!title || !tagline || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
       res.status(400).json({
         error: 'Mahsulot nomi, ta’rifi va to‘g‘ri https:// havolasini kiriting.',
+      });
+      return;
+    }
+
+    if (
+      (rawAndroidUrl && !/^https?:\/\/[^\s]+$/i.test(rawAndroidUrl)) ||
+      (rawWindowsUrl && !/^https?:\/\/[^\s]+$/i.test(rawWindowsUrl)) ||
+      (rawMacUrl && !/^https?:\/\/[^\s]+$/i.test(rawMacUrl))
+    ) {
+      res.status(400).json({
+        error: 'Platforma havolalari faqat to‘g‘ri http:// yoki https:// formatida bo‘lishi kerak.',
       });
       return;
     }
@@ -2120,6 +2260,10 @@ app.use(express.json({ limit: '5mb' }));
         screenshot_url: storedScreenshots[0] || storedPreviewValue || null,
         screenshots: screenshotsParam,
         action_url: actionUrl,
+        app_url: actionUrl,
+        android_url: rawAndroidUrl || null,
+        windows_url: rawWindowsUrl || null,
+        mac_url: rawMacUrl || null,
         features: featuresParam,
         requirements,
         updated_at: now,

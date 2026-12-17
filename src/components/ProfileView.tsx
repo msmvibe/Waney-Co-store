@@ -148,6 +148,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
   const [actionUrl, setActionUrl] = useState('https://');
+  const [androidUrl, setAndroidUrl] = useState('');
+  const [windowsUrl, setWindowsUrl] = useState('');
+  const [macUrl, setMacUrl] = useState('');
   const [iconUrl, setIconUrl] = useState(STUDIO_ICON_PRESETS['Mobile Apps']);
   const [screenshots, setScreenshots] = useState<string[]>([]);
   const [screenshotUrlDraft, setScreenshotUrlDraft] = useState('');
@@ -235,6 +238,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setTagline('');
     setDescription('');
     setActionUrl('https://');
+    setAndroidUrl('');
+    setWindowsUrl('');
+    setMacUrl('');
     setIconUrl(STUDIO_ICON_PRESETS['Mobile Apps']);
     setScreenshots([]);
     setScreenshotUrlDraft('');
@@ -252,6 +258,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setTagline(product.tagline);
     setDescription(product.description);
     setActionUrl(product.actionUrl);
+    setAndroidUrl(product.androidUrl ?? '');
+    setWindowsUrl(product.windowsUrl ?? '');
+    setMacUrl(product.macUrl ?? '');
     setIconUrl(product.iconUrl || STUDIO_ICON_PRESETS[product.category]);
     const existingShots =
       product.screenshots && product.screenshots.length > 0
@@ -377,6 +386,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       return;
     }
 
+    const cleanAndroid = androidUrl.trim();
+    const cleanWindows = windowsUrl.trim();
+    const cleanMac = macUrl.trim();
+    if (
+      (cleanAndroid && !/^https?:\/\/[^\s]+$/i.test(cleanAndroid)) ||
+      (cleanWindows && !/^https?:\/\/[^\s]+$/i.test(cleanWindows)) ||
+      (cleanMac && !/^https?:\/\/[^\s]+$/i.test(cleanMac))
+    ) {
+      setFormError('Platforma havolalari faqat to‘g‘ri http:// yoki https:// bo‘lishi kerak.');
+      return;
+    }
+
     const finalScreenshots = screenshots.slice(0, 3);
 
     setIsSubmittingProd(true);
@@ -394,6 +415,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         screenshots:
           finalScreenshots.length > 0 ? finalScreenshots : [HERO_BACKDROP_IMAGE],
         actionUrl: trimmedUrl,
+        androidUrl: cleanAndroid || undefined,
+        windowsUrl: cleanWindows || undefined,
+        macUrl: cleanMac || undefined,
         features: [tagline.trim()],
         requirements:
           platform.trim() || CATEGORY_CONFIG[category].defaultPlatform,
@@ -583,7 +607,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               htmlFor="comm-url"
               className="block text-xs font-medium text-[#202124] mb-1.5"
             >
-              {CATEGORY_CONFIG[category].actionLabel} havolasi (URL)
+              {CATEGORY_CONFIG[category].actionLabel} havolasi (Web / Default URL)
             </label>
             <input
               id="comm-url"
@@ -593,6 +617,63 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               placeholder="https://..."
               className="w-full h-10 rounded-xl border border-[#DADCE0] px-3.5 text-sm text-[#202124] focus:outline-none focus:border-[#01875F]"
             />
+          </div>
+        </div>
+
+        {/* Optional Cross-Platform Installer Links */}
+        <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-3.5 space-y-2.5">
+          <p className="text-[11px] font-medium text-[#5F6368]">
+            Smart Download platforma havolalari (ixtiyoriy — foydalanuvchi qurilmasiga mos installer ochiladi)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="comm-android-url"
+                className="block text-[11px] font-medium text-[#202124] mb-1"
+              >
+                Android (.apk)
+              </label>
+              <input
+                id="comm-android-url"
+                type="url"
+                value={androidUrl}
+                onChange={(e) => setAndroidUrl(e.target.value)}
+                placeholder="https://.../app.apk"
+                className="w-full h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="comm-windows-url"
+                className="block text-[11px] font-medium text-[#202124] mb-1"
+              >
+                Windows (.msix / .exe)
+              </label>
+              <input
+                id="comm-windows-url"
+                type="url"
+                value={windowsUrl}
+                onChange={(e) => setWindowsUrl(e.target.value)}
+                placeholder="https://.../setup.exe"
+                className="w-full h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="comm-mac-url"
+                className="block text-[11px] font-medium text-[#202124] mb-1"
+              >
+                macOS (.dmg / .pkg)
+              </label>
+              <input
+                id="comm-mac-url"
+                type="url"
+                value={macUrl}
+                onChange={(e) => setMacUrl(e.target.value)}
+                placeholder="https://.../app.dmg"
+                className="w-full h-9 rounded-xl border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
+              />
+            </div>
           </div>
         </div>
 

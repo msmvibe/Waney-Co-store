@@ -58,6 +58,9 @@ function createInitialForm(
       screenshots: existingShots.slice(0, 3),
       accentTint: editingProduct.accentTint,
       actionUrl: editingProduct.actionUrl,
+      androidUrl: editingProduct.androidUrl ?? '',
+      windowsUrl: editingProduct.windowsUrl ?? '',
+      macUrl: editingProduct.macUrl ?? '',
       features: editingProduct.features,
       requirements: editingProduct.requirements,
       isFeatured: editingProduct.isFeatured,
@@ -78,6 +81,9 @@ function createInitialForm(
     previewUrl: HERO_BACKDROP_IMAGE,
     screenshots: [],
     actionUrl: 'https://',
+    androidUrl: '',
+    windowsUrl: '',
+    macUrl: '',
     features: [
       'Tezkor va barqaror ishlash',
       'Minimalist va qulay interfeys',
@@ -260,6 +266,18 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       return;
     }
 
+    const cleanAndroid = (formState.androidUrl || '').trim();
+    const cleanWindows = (formState.windowsUrl || '').trim();
+    const cleanMac = (formState.macUrl || '').trim();
+    if (
+      (cleanAndroid && !/^https?:\/\/[^\s]+$/i.test(cleanAndroid)) ||
+      (cleanWindows && !/^https?:\/\/[^\s]+$/i.test(cleanWindows)) ||
+      (cleanMac && !/^https?:\/\/[^\s]+$/i.test(cleanMac))
+    ) {
+      setFormError('Platforma havolalari faqat to‘g‘ri http:// yoki https:// bo‘lishi kerak.');
+      return;
+    }
+
     const parsedFeatures = featuresText
       .split('\n')
       .map((line) => line.trim())
@@ -278,6 +296,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       screenshots:
         parsedScreenshots.length > 0 ? parsedScreenshots : [HERO_BACKDROP_IMAGE],
       actionUrl: formState.actionUrl.trim(),
+      androidUrl: cleanAndroid || undefined,
+      windowsUrl: cleanWindows || undefined,
+      macUrl: cleanMac || undefined,
       features: parsedFeatures,
       requirements: formState.requirements.trim() || activeConfig.defaultPlatform,
     };
@@ -472,7 +493,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                   htmlFor="studio-action-url"
                   className="block text-xs font-medium text-[#C4C7C5] mb-1.5"
                 >
-                  {activeConfig.actionLabel} havolasi (URL)
+                  {activeConfig.actionLabel} havolasi (Web / Default)
                 </label>
                 <input
                   id="studio-action-url"
@@ -487,6 +508,78 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                   placeholder="https://..."
                   className="w-full h-10 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3.5 text-sm text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
                 />
+              </div>
+            </div>
+
+            {/* Optional Cross-Platform Installer Links */}
+            <div className="pt-2 border-t border-white/[0.06] space-y-2.5">
+              <p className="text-[11px] font-medium text-[#9AA0A6]">
+                Smart Download platforma havolalari (ixtiyoriy — qurilmaga qarab avtomatik yo‘naltiriladi)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label
+                    htmlFor="studio-android-url"
+                    className="block text-[11px] font-medium text-[#C4C7C5] mb-1"
+                  >
+                    Android (.apk)
+                  </label>
+                  <input
+                    id="studio-android-url"
+                    type="url"
+                    value={formState.androidUrl || ''}
+                    onChange={(e) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        androidUrl: e.target.value,
+                      }))
+                    }
+                    placeholder="https://.../app.apk"
+                    className="w-full h-9 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="studio-windows-url"
+                    className="block text-[11px] font-medium text-[#C4C7C5] mb-1"
+                  >
+                    Windows (.msix / .exe)
+                  </label>
+                  <input
+                    id="studio-windows-url"
+                    type="url"
+                    value={formState.windowsUrl || ''}
+                    onChange={(e) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        windowsUrl: e.target.value,
+                      }))
+                    }
+                    placeholder="https://.../setup.exe"
+                    className="w-full h-9 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="studio-mac-url"
+                    className="block text-[11px] font-medium text-[#C4C7C5] mb-1"
+                  >
+                    macOS (.dmg / .pkg)
+                  </label>
+                  <input
+                    id="studio-mac-url"
+                    type="url"
+                    value={formState.macUrl || ''}
+                    onChange={(e) =>
+                      setFormState((prev) => ({
+                        ...prev,
+                        macUrl: e.target.value,
+                      }))
+                    }
+                    placeholder="https://.../app.dmg"
+                    className="w-full h-9 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3 text-xs text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -872,6 +965,33 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                   <span>· Bepul</span>
                 </div>
               </div>
+
+              {(formState.androidUrl?.trim() ||
+                formState.windowsUrl?.trim() ||
+                formState.macUrl?.trim()) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {formState.androidUrl?.trim() && (
+                    <span className="px-2 py-0.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] text-[10px] font-medium text-[#5F6368]">
+                      Android
+                    </span>
+                  )}
+                  {formState.windowsUrl?.trim() && (
+                    <span className="px-2 py-0.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] text-[10px] font-medium text-[#5F6368]">
+                      Windows
+                    </span>
+                  )}
+                  {formState.macUrl?.trim() && (
+                    <span className="px-2 py-0.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] text-[10px] font-medium text-[#5F6368]">
+                      macOS
+                    </span>
+                  )}
+                  {formState.actionUrl?.trim() && (
+                    <span className="px-2 py-0.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] text-[10px] font-medium text-[#5F6368]">
+                      Web
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Preview Screenshot Thumbnail */}
               <div className="pt-2 border-t border-[#F1F3F4]">
