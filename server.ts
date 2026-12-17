@@ -44,6 +44,24 @@ function getErrorMessage(err: unknown): string {
   return String(err);
 }
 
+function isNumericColumnType(dataType: string): boolean {
+  return (
+    dataType === 'bigint' ||
+    dataType === 'integer' ||
+    dataType === 'smallint' ||
+    dataType === 'numeric' ||
+    dataType === 'decimal'
+  );
+}
+
+function toDigitsOrDefault(
+  value: unknown,
+  fallback = SUPER_ADMIN_TELEGRAM_ID
+): string {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  return digits || fallback;
+}
+
 function getSql(): SqlClient | null {
   const databaseUrl = (process.env.DATABASE_URL || '').trim();
   if (!databaseUrl) return null;
@@ -205,7 +223,7 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
       `,
     ]);
 
-    // Remove strict foreign key constraints on store_apps so app creation never fails on missing parent rows
+    // Remove strict foreign key constraints on store_apps and ensure developer_id is TEXT when alterable
     await sql`
       DO $$
       DECLARE r RECORD;
@@ -218,6 +236,25 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
         ) LOOP
           EXECUTE 'ALTER TABLE store_apps DROP CONSTRAINT IF EXISTS ' || quote_ident(r.conname);
         END LOOP;
+      END $$;
+    `;
+
+    await sql`
+      DO $$
+      DECLARE dt TEXT;
+      BEGIN
+        SELECT data_type INTO dt
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'store_apps'
+          AND column_name = 'developer_id';
+        IF dt IS NOT NULL AND dt NOT IN ('text', 'character varying') THEN
+          BEGIN
+            ALTER TABLE store_apps ALTER COLUMN developer_id TYPE TEXT USING developer_id::TEXT;
+          EXCEPTION WHEN OTHERS THEN
+            NULL;
+          END;
+        END IF;
       END $$;
     `;
 
@@ -1131,18 +1168,26 @@ app.use(express.json({ limit: '5mb' }));
         if (idCol && !idCol.hasDefault) {
           insertCols.push('id');
           insertVals.push(
-            idCol.dataType === 'uuid' ? crypto.randomUUID() : `dev-${rawTgId}`
+            idCol.dataType === 'uuid'
+              ? crypto.randomUUID()
+              : toDigitsOrDefault(rawTgId)
           );
         }
 
+        const tgCol = userCols.get('telegram_id');
+        const safeTgVal =
+          tgCol && isNumericColumnType(tgCol.dataType)
+            ? toDigitsOrDefault(rawTgId)
+            : toDigitsOrDefault(rawTgId);
+
         const candidateMap: Record<string, unknown> = {
-          telegram_id: rawTgId,
+          telegram_id: safeTgVal,
           full_name: fullName,
           studio_name: studioName,
           telegram_username: telegramUsername,
           phone_number: phoneNumber,
           bio,
-          role: rawTgId === SUPER_ADMIN_TELEGRAM_ID ? 'super_admin' : 'developer',
+          role: safeTgVal === SUPER_ADMIN_TELEGRAM_ID ? 'super_admin' : 'developer',
           status: targetStatus,
           created_at: now,
           updated_at: now,
@@ -1415,7 +1460,8 @@ app.use(express.json({ limit: '5mb' }));
                 );
               }
 
-              const uploaderId = callerTg || (adminCaller ? SUPER_ADMIN_TELEGRAM_ID : '');
+              const rawUploader = callerTg || (adminCaller ? SUPER_ADMIN_TELEGRAM_ID : '');
+              const uploaderId = rawUploader ? toDigitsOrDefault(rawUploader) : '';
               const mvCandidates: Array<[string, unknown]> = [
                 ['file_id', fileId],
                 ['file_unique_id', fileUniqueId || null],
@@ -1673,8 +1719,11 @@ app.use(express.json({ limit: '5mb' }));
 
     try {
       const meta = await ensureTables(sql);
-      const effectiveTgId =
+      const rawEffectiveTg =
         developerTelegramId || (adminCaller ? SUPER_ADMIN_TELEGRAM_ID : '');
+      const effectiveTgId = rawEffectiveTg
+        ? toDigitsOrDefault(rawEffectiveTg)
+        : '';
 
       if (!adminCaller) {
         if (!effectiveTgId) {
@@ -1710,12 +1759,12 @@ app.use(express.json({ limit: '5mb' }));
             uVals.push(
               uIdCol.dataType === 'uuid'
                 ? crypto.randomUUID()
-                : `dev-${effectiveTgId}`
+                : toDigitsOrDefault(effectiveTgId)
             );
           }
           const isSuperAdminUser = effectiveTgId === SUPER_ADMIN_TELEGRAM_ID;
           const userCandidateMap: Record<string, unknown> = {
-            telegram_id: effectiveTgId,
+            telegram_id: toDigitsOrDefault(effectiveTgId),
             full_name: resolvedAuthorName || (isSuperAdminUser ? 'Waney & Co' : 'Developer'),
             studio_name: resolvedAuthorName || (isSuperAdminUser ? 'Waney & Co' : 'Developer'),
             telegram_username: authorTelegram || '',
@@ -1787,6 +1836,7 @@ app.use(express.json({ limit: '5mb' }));
       );
 
       const devIdCol = appCols.get('developer_id');
+      const devTgCol = appCols.get('developer_telegram_id');
       const isValidUuid = (v: string | null) =>
         Boolean(
           v &&
@@ -1794,12 +1844,21 @@ app.use(express.json({ limit: '5mb' }));
               v
             )
         );
+      const numericDeveloperId = toDigitsOrDefault(
+        !isValidUuid(resolvedDeveloperRowId) && resolvedDeveloperRowId
+          ? resolvedDeveloperRowId
+          : effectiveTgId
+      );
       const resolvedDevIdValue =
         devIdCol?.dataType === 'uuid'
           ? isValidUuid(resolvedDeveloperRowId)
             ? resolvedDeveloperRowId
             : null
-          : resolvedDeveloperRowId || (effectiveTgId ? `dev-${effectiveTgId}` : null);
+          : numericDeveloperId;
+      const resolvedDevTgValue =
+        devTgCol && isNumericColumnType(devTgCol.dataType)
+          ? toDigitsOrDefault(effectiveTgId)
+          : effectiveTgId || SUPER_ADMIN_TELEGRAM_ID;
 
       const candidateMap: Array<[string, unknown, string]> = [
         ['id', id, ''],
@@ -1823,7 +1882,7 @@ app.use(express.json({ limit: '5mb' }));
         ['source', resolvedSource, ''],
         ['author_name', resolvedAuthorName, ''],
         ['author_telegram', authorTelegram, ''],
-        ['developer_telegram_id', effectiveTgId || null, ''],
+        ['developer_telegram_id', resolvedDevTgValue, ''],
         ['developer_id', resolvedDevIdValue, ''],
         ['status', resolvedStatus, ''],
         ['created_at', now, ''],
