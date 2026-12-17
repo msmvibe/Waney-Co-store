@@ -330,7 +330,7 @@ function getTelegramVaultConfig(): { botToken: string; channelId: string } | nul
 }
 
 function isTelegramFileId(value: string): boolean {
-  return /^[A-Za-z0-9_=-]{18,220}$/.test(value);
+  return /^[A-Za-z0-9_=+-]{10,512}$/.test(value);
 }
 
 function resolveCallerTelegramId(req: Request): string {
@@ -1301,6 +1301,31 @@ app.use(express.json({ limit: '5mb' }));
     return false;
   }
 
+  function detectImageMimeFromBuffer(buf: Buffer): string {
+    if (buf.length >= 4) {
+      if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+        return 'image/png';
+      }
+      if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+        return 'image/jpeg';
+      }
+      if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+        return 'image/gif';
+      }
+    }
+    if (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return 'image/webp';
+    }
+    if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+      return 'image/avif';
+    }
+    return '';
+  }
+
   const telegramFilePathCache = new Map<
     string,
     { filePath: string; expiresAt: number }
@@ -1425,20 +1450,41 @@ app.use(express.json({ limit: '5mb' }));
               file_unique_id?: string;
               file_size?: number;
             }>;
+            animation?: {
+              file_id?: string;
+              file_unique_id?: string;
+              file_size?: number;
+            };
+            sticker?: {
+              file_id?: string;
+              file_unique_id?: string;
+              file_size?: number;
+            };
           };
         };
 
-        const doc = tgJson.result?.document;
-        const photos = tgJson.result?.photo;
+        const fileId = String(
+          tgJson.result?.document?.file_id ||
+            tgJson.result?.photo?.at(-1)?.file_id ||
+            tgJson.result?.animation?.file_id ||
+            tgJson.result?.sticker?.file_id ||
+            ''
+        ).trim();
         const uploadedMedia =
-          doc && doc.file_id
-            ? doc
-            : Array.isArray(photos) && photos.length > 0
-            ? photos[photos.length - 1]
-            : null;
+          tgJson.result?.document ||
+          tgJson.result?.photo?.at(-1) ||
+          tgJson.result?.animation ||
+          tgJson.result?.sticker ||
+          null;
 
-        if (!tgRes.ok || !tgJson.ok || !uploadedMedia?.file_id) {
+        if (!tgRes.ok || !tgJson.ok || !fileId) {
+          console.error('[POST /api/upload Telegram error]', {
+            status: tgRes.status,
+            ok: tgJson.ok,
+            description: tgJson.description,
+          });
           res.status(502).json({
+            success: false,
             error:
               tgJson.description ||
               'Telegram Media Vault ga rasm yuklashda xatolik yuz berdi.',
@@ -1446,19 +1492,19 @@ app.use(express.json({ limit: '5mb' }));
           return;
         }
 
-        const fileId = String(uploadedMedia.file_id || '').trim();
-        const fileUniqueId = String(uploadedMedia.file_unique_id || '').trim();
+        const fileUniqueId = String(uploadedMedia?.file_unique_id || '').trim();
         const messageId =
           typeof tgJson.result?.message_id === 'number'
             ? tgJson.result.message_id
             : null;
         const storedSize =
-          typeof uploadedMedia.file_size === 'number'
+          typeof uploadedMedia?.file_size === 'number'
             ? uploadedMedia.file_size
             : fileBuffer.length;
 
         if (!isTelegramFileId(fileId)) {
           res.status(502).json({
+            success: false,
             error: 'Telegram Media Vault yaroqsiz file_id qaytardi.',
           });
           return;
@@ -1528,10 +1574,13 @@ app.use(express.json({ limit: '5mb' }));
           }
         }
 
+        const mediaUrl = `/api/media/${encodeURIComponent(fileId)}`;
         res.json({
+          success: true,
           configured: true,
+          url: mediaUrl,
+          file_id: fileId,
           fileId,
-          url: `/api/media/${encodeURIComponent(fileId)}`,
         });
       } catch (err) {
         console.error('[POST /api/upload]', getErrorMessage(err));
@@ -1620,6 +1669,8 @@ app.use(express.json({ limit: '5mb' }));
         return;
       }
 
+      const binary = Buffer.from(await fileRes.arrayBuffer());
+      const detectedMime = detectImageMimeFromBuffer(binary);
       const ext = (filePath.split('.').pop() || '').toLowerCase();
       const extMimeMap: Record<string, string> = {
         jpg: 'image/jpeg',
@@ -1627,18 +1678,20 @@ app.use(express.json({ limit: '5mb' }));
         png: 'image/png',
         webp: 'image/webp',
         gif: 'image/gif',
+        avif: 'image/avif',
       };
       const upstreamMime = (fileRes.headers.get('content-type') || '')
         .split(';')[0]
         .trim()
         .toLowerCase();
       const safeMime =
-        upstreamMime.startsWith('image/') && upstreamMime !== 'image/svg+xml'
+        detectedMime ||
+        (upstreamMime.startsWith('image/') && upstreamMime !== 'image/svg+xml'
           ? upstreamMime
-          : extMimeMap[ext] || 'image/jpeg';
+          : extMimeMap[ext] || 'image/jpeg');
 
-      const binary = Buffer.from(await fileRes.arrayBuffer());
       res.setHeader('Content-Type', safeMime);
+      res.setHeader('Content-Disposition', 'inline');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.send(binary);

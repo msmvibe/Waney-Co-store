@@ -349,7 +349,10 @@ async function compressImageWithCanvas(
     if (!compressedBlob) {
       const webpBlob = await canvasToBlob(canvas, 'image/webp', quality);
       if (webpBlob && webpBlob.type === 'image/webp') {
-        compressedBlob = webpBlob;
+        compressedBlob =
+          webpBlob.size > 3.2 * 1024 * 1024
+            ? (await canvasToBlob(canvas, 'image/webp', 0.8)) || webpBlob
+            : webpBlob;
       }
     }
 
@@ -359,7 +362,11 @@ async function compressImageWithCanvas(
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, targetW, targetH);
       ctx.restore();
-      compressedBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+      const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+      compressedBlob =
+        jpegBlob && jpegBlob.size > 3.2 * 1024 * 1024
+          ? (await canvasToBlob(canvas, 'image/jpeg', 0.8)) || jpegBlob
+          : jpegBlob;
     }
 
     if (!compressedBlob) return file;
@@ -431,17 +438,32 @@ export async function uploadStoreMediaFile(
     });
 
     const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
       configured?: boolean;
       url?: string | null;
+      file_id?: string;
+      fileId?: string;
       error?: string;
     };
 
-    if (res.ok && data.configured && data.url) {
-      return { url: data.url };
+    const resolvedFileId = String(data.file_id || data.fileId || '').trim();
+    const resolvedUrl =
+      (typeof data.url === 'string' && data.url.trim()) ||
+      (resolvedFileId ? `/api/media/${encodeURIComponent(resolvedFileId)}` : '');
+
+    if (res.ok && resolvedUrl) {
+      return { url: resolvedUrl };
     }
 
-    if (!res.ok && data.error) {
-      return { url: null, error: data.error };
+    if (!res.ok) {
+      return {
+        url: null,
+        error:
+          data.error ||
+          (res.status === 413
+            ? 'Rasm hajmi juda katta (maksimal 4 MB).'
+            : `Telegram Media Vault ga rasm yuklashda xatolik yuz berdi (${res.status}).`),
+      };
     }
   } catch {
     // Fall back to compressed local data URL when offline or unconfigured

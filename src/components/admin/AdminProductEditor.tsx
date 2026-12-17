@@ -171,6 +171,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
         SUPER_ADMIN_TELEGRAM_ID
       );
       if (res.url) {
+        setFormError('');
         setFormState((prev) => ({ ...prev, iconUrl: res.url! }));
       } else {
         setFormError(res.error || 'Ikonka faylini yuklab bo‘lmadi.');
@@ -215,6 +216,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
           setFormError(res.error || 'Skrinshot faylini yuklab bo‘lmadi.');
           break;
         }
+        setFormError('');
         setScreenshots((prev) => [...prev, res.url!].slice(0, 3));
       }
     } catch {

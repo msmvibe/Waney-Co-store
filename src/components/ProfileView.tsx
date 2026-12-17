@@ -285,6 +285,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         setFormError(uploaded.error || 'Ikonka faylini yuklab bo‘lmadi.');
         return;
       }
+      setFormError('');
       setIconUrl(uploaded.url);
     } finally {
       setIsUploadingIcon(false);
@@ -328,6 +329,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           setFormError(res.error || 'Skrinshot faylini yuklab bo‘lmadi.');
           break;
         }
+        setFormError('');
         setScreenshots((prev) => [...prev, res.url!].slice(0, 3));
       }
     } finally {
