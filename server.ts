@@ -7,7 +7,9 @@ import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 const PORT = Number(process.env.PORT) || 3000;
 const COOKIE_NAME = 'waney_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
-const SESSION_SECRET = crypto.randomBytes(32);
+const SESSION_SECRET = process.env.SESSION_SECRET
+  ? crypto.createHash('sha256').update(process.env.SESSION_SECRET).digest()
+  : crypto.randomBytes(32);
 const revokedJtis = new Set<string>();
 const SUPER_ADMIN_TELEGRAM_ID = '8764505239';
 
@@ -499,10 +501,9 @@ function extractSessionToken(req: Request): string {
   return '';
 }
 
-async function startServer(): Promise<void> {
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '5mb' }));
+const app = express();
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/admin-auth', (req: Request, res: Response) => {
     const configured = getConfiguredAdminPassword().length > 0;
@@ -1804,6 +1805,7 @@ async function startServer(): Promise<void> {
     }
   );
 
+async function startServer(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {
     if (process.env.DISABLE_HMR === 'true') {
       app.get('/@vite/client', (_req: Request, res: Response) => {
@@ -1890,4 +1892,8 @@ export class ErrorOverlay extends HTMLElement {}
   });
 }
 
-void startServer();
+if (!process.env.VERCEL) {
+  void startServer();
+}
+
+export default app;
