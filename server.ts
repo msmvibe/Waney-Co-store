@@ -30,7 +30,7 @@ interface SchemaMeta {
 }
 
 const WANEY_USERS_SELECT_COLUMNS =
-  'id, telegram_id, full_name, studio_name, telegram_username, phone_number, bio, role, status, created_at, updated_at';
+  'id, telegram_id, full_name, studio_name, telegram_username, phone_number, bio, role, status, lang, rules_accepted, created_at, updated_at';
 
 const STORE_APPS_SELECT_COLUMNS =
   'id, title, tagline, description, category, platform, version, icon_url, icon_file_id, preview_url, screenshot_url, screenshots, action_url, app_url, android_url, windows_url, mac_url, features, requirements, is_featured, is_spotlight, downloads_count, source, author_name, author_telegram, developer_telegram_id, developer_id, status, created_at, updated_at';
@@ -91,6 +91,8 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
         bio TEXT NOT NULL DEFAULT '',
         role TEXT NOT NULL DEFAULT 'developer',
         status TEXT NOT NULL DEFAULT 'pending',
+        lang TEXT NOT NULL DEFAULT 'uz',
+        rules_accepted BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
@@ -178,6 +180,8 @@ async function ensureTables(sql: SqlClient): Promise<SchemaMeta> {
           ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '',
           ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'developer',
           ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending',
+          ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'uz',
+          ADD COLUMN IF NOT EXISTS rules_accepted BOOLEAN NOT NULL DEFAULT FALSE,
           ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       `,
@@ -2702,6 +2706,8 @@ app.use(express.json({ limit: '5mb' }));
       bio: '',
       role: 'draft_phone',
       status: 'pending',
+      lang: 'uz',
+      rules_accepted: false,
       created_at: now,
       updated_at: now,
       ...fields,
@@ -2733,6 +2739,316 @@ app.use(express.json({ limit: '5mb' }));
       [safeTgId]
     )) as Array<Record<string, unknown>>;
     return recheck[0] ?? null;
+  }
+
+  type BotLang = 'uz' | 'ru' | 'en';
+
+  function normalizeBotLang(raw: unknown): BotLang {
+    if (raw === 'ru') return 'ru';
+    if (raw === 'en') return 'en';
+    return 'uz';
+  }
+
+  const OFFICIAL_RULES_TEXT: Record<BotLang, string> = {
+    uz: "📜 WANEY & CO DEVELOPERS — RASMIY QOIDALAR VA SHARTLAR\n\n⚠️ DIQQAT! Ushbu qoidalarni diqqat bilan o‘qib chiqing. Keyinchalik biron-bir muammo chiqmasligi yoki akkauntingiz (Developer ID) bloklanmasligi (BAN) uchun quyidagi shartlarga qat’iy amal qilishingiz shart:\n\n1️⃣ QAT’IYAN TAQIQLANGAN LOYIHALAR (Darhol BAN):\n• Firibgarlik (scam, phishing), yolg‘on pul va’da qiluvchi sahifalar yoki foydalanuvchilarning Telegram/bank ma’lumotlarini o‘g‘irlovchi havolalar.\n• Viruslar, zararli fayllar (.exe/.apk ichidagi troyanlar) va foydalanuvchi qurilmasiga zarar yetkazuvchi kodlar.\n• Boshqa dasturchilarning ilovasini o‘g‘irlab, o‘zining nomidan joylash (plagiat).\n• Qonunchilikka zid, noqonuniy, ekstremistik yoki 18+ kontentlar.\n\n2️⃣ SIFAT VA ISHLASH TALABLARI:\n• Yuklanayotgan har bir veb-ilova (PWA), o‘yin yoki Telegram bot 100% ishchi holatda bo‘lishi kerak (bo‘sh sahifa yoki ishlamaydigan havola qabul qilinmaydi).\n• Ilova ikonkasi tiniq bo‘lishi, tavsifi esa ilovaning haqiqiy vazifasiga mos kelishi shart.\n• Har bir yangi ilova avval Waney & Co ma’muriyati tekshiruvidan (moderatsiyadan) o‘tadi.\n\n3️⃣ JAVOBGARLIK VA XAVFSIZLIK:\n• Siz joylagan ilova yoki botning mazmuni, xavfsizligi va foydalanuvchilar bilan bog‘liq holatlari uchun muallif (siz) shaxsan javobgarsiz.\n• Agar ilovangiz ustidan shikoyat tushsa yoki qoida buzilishi aniqlansa, ogohlantirishsiz o‘chiriladi va Developer ID abadiy bloklanadi.\n\n✅ Pastdagi tugmani bosish orqali siz yuqoridagi barcha shartlarni to‘liq qabul qilasiz.\n\nPowered by Waney & Co",
+    ru: "📜 WANEY & CO DEVELOPERS — ОФИЦИАЛЬНЫЕ ПРАВИЛА И УСЛОВИЯ\n\n⚠️ ВНИМАНИЕ! Внимательно ознакомьтесь с правилами, чтобы избежать проблем и пожизненной блокировки (БАН) вашего аккаунта (Developer ID):\n\n1️⃣ СТРОГО ЗАПРЕЩЕНО (Мгновенный БАН):\n• Мошенничество (scam, phishing), ложные обещания заработка или кража данных Telegram/банковских карт пользователей.\n• Вирусы, вредоносные файлы (трояны в .exe/.apk) и опасный код.\n• Плагиат — публикация чужих приложений и ботов под своим именем.\n• Незаконный, экстремистский или 18+ контент.\n\n2️⃣ ТРЕБОВАНИЯ К КАЧЕСТВУ:\n• Каждое веб-приложение (PWA), игра или Telegram-бот должны быть на 100% рабочими (пустые страницы и нерабочие ссылки отклоняются).\n• Иконка должна быть чёткой, а описание — соответствовать реальному функционалу.\n• Все приложения проходят обязательную модерацию команды Waney & Co.\n\n3️⃣ ОТВЕТСТВЕННОСТЬ И БЕЗОПАСНОСТЬ:\n• Автор (вы) несёте личную ответственность за содержимое, безопасность и работу вашего приложения или бота.\n• При поступлении жалоб или нарушении правил приложение удаляется без предупреждения, а Developer ID блокируется навсегда.\n\n✅ Нажимая кнопку ниже, вы полностью принимаете все условия.\n\nPowered by Waney & Co",
+    en: "📜 WANEY & CO DEVELOPERS — OFFICIAL RULES & TERMS\n\n⚠️ ATTENTION! Please read these rules carefully to avoid any issues or permanent account suspension (BAN) of your Developer ID:\n\n1️⃣ STRICTLY PROHIBITED (Instant BAN):\n• Scam, phishing, fake money schemes, or links that steal user Telegram or banking data.\n• Viruses, malware (trojans inside .exe/.apk), or harmful code.\n• Plagiarism — uploading someone else's app or bot as your own.\n• Illegal, extremist, or 18+ content.\n\n2️⃣ QUALITY & FUNCTIONALITY STANDARDS:\n• Every Web App (PWA), game, or Telegram bot must be 100% functional (blank pages or broken links are rejected).\n• App icons must be clear and descriptions must accurately reflect the product.\n• All submissions undergo mandatory moderation by Waney & Co.\n\n3️⃣ RESPONSIBILITY & SECURITY:\n• You (the author) are personally responsible for the content, security, and operation of your app or bot.\n• If complaints are received or rules are violated, the app will be removed without notice and your Developer ID will be permanently banned.\n\n✅ By clicking the button below, you fully agree to all terms and conditions.\n\nPowered by Waney & Co",
+  };
+
+  const BOT_COPY: Record<
+    BotLang,
+    {
+      langName: string;
+      langSavedNotice: string;
+      step1Greeting: (nameHtml: string) => string;
+      sharePhoneButton: string;
+      ownPhoneOnly: string;
+      step2SkillsPrompt: (phoneHtml: string) => string;
+      step1Reminder: string;
+      step2ValidationError: string;
+      acceptRulesButton: string;
+      rulesConfirmedCallback: string;
+      rulesAcceptedUnderReviewFooter: string;
+      rulesAcceptedApprovedFooter: string;
+      pendingReviewNotice: string;
+      approvedGreeting: (nameHtml: string) => string;
+      approvedNotify: string;
+      rejectedNotify: string;
+      openStoreButton: string;
+      sendStartPrompt: string;
+      onlyOwnRulesError: string;
+    }
+  > = {
+    uz: {
+      langName: "🇺🇿 O'zbekcha",
+      langSavedNotice: "✅ Til tanlandi: <b>O'zbekcha</b>",
+      step1Greeting: (nameHtml) =>
+        [
+          `Assalomu alaykum, <b>${nameHtml}</b>!`,
+          '',
+          '<b>Waney &amp; Co Developers Portal</b> ga xush kelibsiz.',
+          'Bu yerda siz Waney &amp; Co Store platformasiga bepul ilova, o‘yin, sayt va Telegram botlarni joylash uchun dasturchi sifatida ro‘yxatdan o‘tishingiz mumkin.',
+          '',
+          '<b>1-qadam (1/3):</b> Davom etish uchun pastdagi tugma orqali telefon raqamingizni ulashing.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      sharePhoneButton: '📱 Telefon raqamni ulashish',
+      ownPhoneOnly: 'Iltimos, faqat o‘zingizning telefon raqamingizni ulashing.',
+      step2SkillsPrompt: (phoneHtml) =>
+        [
+          `✅ Telefon raqamingiz qabul qilindi: <code>${phoneHtml}</code>`,
+          '',
+          '<b>2-qadam (2/3):</b> Endi o‘z yo‘nalishingiz (Frontend, Backend, Mobile, Design, AI va h.k.) hamda portfolio / GitHub / loyiha havolalaringizni bitta xabarda yuboring.',
+          '',
+          '<i>Masalan: Fullstack (React, Node.js, PostgreSQL). GitHub: https://github.com/username</i>',
+        ].join('\n'),
+      step1Reminder:
+        'Iltimos, avval pastdagi «📱 Telefon raqamni ulashish» tugmasi orqali telefon raqamingizni yuboring.',
+      step2ValidationError:
+        'Iltimos, ko‘nikmalaringiz (stack) va loyiha / portfolio havolalaringizni oddiy matn ko‘rinishida batafsil yuboring.',
+      acceptRulesButton: '✅ Qoidalarni o‘qidim va roziman',
+      rulesConfirmedCallback: '✅ Qoidalar qabul qilindi!',
+      rulesAcceptedUnderReviewFooter:
+        '✅ Siz qoidalarni qabul qildingiz!\n⏳ Arizangiz Super Admin tomonidan ko‘rib chiqilmoqda. Tasdiqlangach sizga darhol xabar beramiz.',
+      rulesAcceptedApprovedFooter:
+        '✅ Siz qoidalarni qabul qildingiz va arizangiz allaqachon tasdiqlangan! Do‘konni ochib mahsulotlaringizni joylashingiz mumkin.',
+      pendingReviewNotice:
+        '⏳ Sizning arizangiz ko‘rib chiqilmoqda. Tasdiqlangach sizga xabar beramiz.\n\nPowered by Waney & Co',
+      approvedGreeting: (nameHtml) =>
+        [
+          `Assalomu alaykum, <b>${nameHtml}</b>!`,
+          '',
+          'Siz allaqachon <b>Waney &amp; Co Store</b>’ning tasdiqlangan dasturchisisiz. ✅',
+          'Ilova va botlaringizni joylash uchun do‘konning <b>Profil</b> bo‘limiga o‘ting.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      approvedNotify: [
+        '🎉 <b>Tabriklaymiz! Arizangiz tasdiqlandi!</b>',
+        '',
+        'Siz endi <b>Waney &amp; Co Store</b> platformasining rasmiy tasdiqlangan dasturchisisiz.',
+        'Quyidagi tugma orqali do‘konni ochib, <b>Profil</b> bo‘limidan ilova, o‘yin, sayt yoki Telegram botlaringizni bepul joylashingiz mumkin.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      rejectedNotify: [
+        'Hurmatli dasturchi,',
+        '',
+        'Afsuski, sizning Waney &amp; Co Developers arizangiz hozircha tasdiqlanmadi.',
+        'Loyihalaringiz va portfolio havolalaringizni boyitib, istalgan vaqtda /start buyrug‘i orqali qaytadan ariza topshirishingiz mumkin.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      openStoreButton: '🚀 Waney & Co Store’ni ochish',
+      sendStartPrompt: 'Ariza topshirishni boshlash uchun /start buyrug‘ini yuboring.',
+      onlyOwnRulesError: 'Faqat o‘zingizning arizangiz qoidalarini tasdiqlashingiz mumkin.',
+    },
+    ru: {
+      langName: '🇷🇺 Русский',
+      langSavedNotice: '✅ Язык выбран: <b>Русский</b>',
+      step1Greeting: (nameHtml) =>
+        [
+          `Здравствуйте, <b>${nameHtml}</b>!`,
+          '',
+          'Добро пожаловать в <b>Waney &amp; Co Developers Portal</b>.',
+          'Здесь вы можете зарегистрироваться как разработчик, чтобы бесплатно публиковать приложения, игры, сайты и Telegram-ботов в Waney &amp; Co Store.',
+          '',
+          '<b>Шаг 1 (1/3):</b> Чтобы продолжить, поделитесь своим номером телефона с помощью кнопки ниже.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      sharePhoneButton: '📱 Поделиться номером телефона',
+      ownPhoneOnly: 'Пожалуйста, отправьте только свой собственный номер телефона.',
+      step2SkillsPrompt: (phoneHtml) =>
+        [
+          `✅ Ваш номер телефона принят: <code>${phoneHtml}</code>`,
+          '',
+          '<b>Шаг 2 (2/3):</b> Теперь отправьте одним сообщением ваш стек/навыки (Frontend, Backend, Mobile, Design, AI и т.д.) и ссылки на портфолио / GitHub / проекты.',
+          '',
+          '<i>Например: Fullstack (React, Node.js, PostgreSQL). GitHub: https://github.com/username</i>',
+        ].join('\n'),
+      step1Reminder:
+        'Пожалуйста, сначала отправьте ваш номер телефона с помощью кнопки «📱 Поделиться номером телефона» ниже.',
+      step2ValidationError:
+        'Пожалуйста, опишите ваш стек и добавьте ссылки на портфолио/проекты обычным текстовым сообщением.',
+      acceptRulesButton: '✅ Я прочитал(а) правила и согласен(на)',
+      rulesConfirmedCallback: '✅ Правила приняты!',
+      rulesAcceptedUnderReviewFooter:
+        '✅ Вы приняли официальные правила!\n⏳ Ваша заявка отправлена Супер-админу и находится на рассмотрении. Мы сразу сообщим вам после проверки.',
+      rulesAcceptedApprovedFooter:
+        '✅ Вы приняли правила, и ваша заявка уже одобрена! Вы можете открыть магазин и публиковать свои продукты.',
+      pendingReviewNotice:
+        '⏳ Ваша заявка находится на рассмотрении. Мы сообщим вам сразу после проверки.\n\nPowered by Waney & Co',
+      approvedGreeting: (nameHtml) =>
+        [
+          `Здравствуйте, <b>${nameHtml}</b>!`,
+          '',
+          'Вы уже являетесь официальным разработчиком <b>Waney &amp; Co Store</b>. ✅',
+          'Перейдите в раздел <b>Профиль</b> в магазине, чтобы публиковать приложения и ботов.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      approvedNotify: [
+        '🎉 <b>Поздравляем! Ваша заявка одобрена!</b>',
+        '',
+        'Теперь вы официальный разработчик платформы <b>Waney &amp; Co Store</b>.',
+        'Нажмите на кнопку ниже, чтобы открыть магазин и бесплатно публиковать приложения, игры, сайты и Telegram-ботов в разделе <b>Профиль</b>.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      rejectedNotify: [
+        'Уважаемый разработчик,',
+        '',
+        'К сожалению, ваша заявка в Waney &amp; Co Developers пока не одобрена.',
+        'Вы можете дополнить портфолио и проекты, а затем подать заявку повторно в любое время через команду /start.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      openStoreButton: '🚀 Открыть Waney & Co Store',
+      sendStartPrompt: 'Чтобы начать подачу заявки, отправьте команду /start.',
+      onlyOwnRulesError: 'Вы можете подтвердить правила только для своей заявки.',
+    },
+    en: {
+      langName: '🇬🇧 English',
+      langSavedNotice: '✅ Language selected: <b>English</b>',
+      step1Greeting: (nameHtml) =>
+        [
+          `Hello, <b>${nameHtml}</b>!`,
+          '',
+          'Welcome to the <b>Waney &amp; Co Developers Portal</b>.',
+          'Register here as a verified developer to publish apps, games, websites, and Telegram bots for free on Waney &amp; Co Store.',
+          '',
+          '<b>Step 1 (1/3):</b> To get started, please share your phone number using the button below.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      sharePhoneButton: '📱 Share Phone Number',
+      ownPhoneOnly: 'Please share your own phone number only.',
+      step2SkillsPrompt: (phoneHtml) =>
+        [
+          `✅ Phone number verified: <code>${phoneHtml}</code>`,
+          '',
+          '<b>Step 2 (2/3):</b> Now send your developer stack/skills (Frontend, Backend, Mobile, Design, AI, etc.) along with your portfolio / GitHub / project links in a single message.',
+          '',
+          '<i>Example: Fullstack (React, Node.js, PostgreSQL). GitHub: https://github.com/username</i>',
+        ].join('\n'),
+      step1Reminder:
+        'Please share your phone number first using the «📱 Share Phone Number» button below.',
+      step2ValidationError:
+        'Please provide more details about your stack/skills and portfolio or project links as plain text.',
+      acceptRulesButton: '✅ I have read and agree to the rules',
+      rulesConfirmedCallback: '✅ Rules accepted!',
+      rulesAcceptedUnderReviewFooter:
+        '✅ You have accepted the official rules!\n⏳ Your application is now under review by the Super Admin. We will notify you as soon as a decision is made.',
+      rulesAcceptedApprovedFooter:
+        '✅ Rules accepted — and your developer account is already approved! You can open the store and publish your products.',
+      pendingReviewNotice:
+        '⏳ Your application is currently under review. We will notify you once approved.\n\nPowered by Waney & Co',
+      approvedGreeting: (nameHtml) =>
+        [
+          `Hello, <b>${nameHtml}</b>!`,
+          '',
+          'You are already a verified developer on <b>Waney &amp; Co Store</b>. ✅',
+          'Open the <b>Profile</b> tab in the store to publish your apps and bots.',
+          '',
+          '<i>Powered by Waney &amp; Co</i>',
+        ].join('\n'),
+      approvedNotify: [
+        '🎉 <b>Congratulations! Your application has been approved!</b>',
+        '',
+        'You are now an official verified developer on <b>Waney &amp; Co Store</b>.',
+        'Click the button below to open the store and publish your apps, games, websites, or Telegram bots for free from your <b>Profile</b>.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      rejectedNotify: [
+        'Dear Developer,',
+        '',
+        'Unfortunately, your Waney &amp; Co Developers application was not approved at this time.',
+        'Feel free to strengthen your portfolio and project links and reapply anytime via /start.',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      openStoreButton: '🚀 Open Waney & Co Store',
+      sendStartPrompt: 'Send /start to begin your developer application.',
+      onlyOwnRulesError: 'You can only accept rules for your own application.',
+    },
+  };
+
+  async function sendLanguageSelectionMessage(
+    botToken: string,
+    chatId: string | number
+  ): Promise<void> {
+    await callDevsBotApi(botToken, 'sendMessage', {
+      chat_id: chatId,
+      parse_mode: 'HTML',
+      text: [
+        '🌐 <b>Waney &amp; Co Developers Portal</b>',
+        '',
+        '🇺🇿 Iltimos, muloqot tilini tanlang:',
+        '🇷🇺 Пожалуйста, выберите язык общения:',
+        '🇬🇧 Please choose your preferred language:',
+        '',
+        '<i>Powered by Waney &amp; Co</i>',
+      ].join('\n'),
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "🇺🇿 O'zbekcha", callback_data: 'set_lang_uz' }],
+          [{ text: '🇷🇺 Русский', callback_data: 'set_lang_ru' }],
+          [{ text: '🇬🇧 English', callback_data: 'set_lang_en' }],
+        ],
+      },
+    });
+  }
+
+  async function sendStep1PhonePrompt(
+    botToken: string,
+    chatId: string | number,
+    lang: BotLang,
+    fullName: string
+  ): Promise<void> {
+    const copy = BOT_COPY[lang];
+    await callDevsBotApi(botToken, 'sendMessage', {
+      chat_id: chatId,
+      parse_mode: 'HTML',
+      text: copy.step1Greeting(escapeTelegramHtml(fullName)),
+      reply_markup: {
+        keyboard: [
+          [
+            {
+              text: copy.sharePhoneButton,
+              request_contact: true,
+            },
+          ],
+        ],
+        resize_keyboard: true,
+        one_time_keyboard: true,
+      },
+    });
+  }
+
+  async function sendStep3RulesMessage(
+    botToken: string,
+    chatId: string | number,
+    lang: BotLang,
+    tgId: string
+  ): Promise<void> {
+    const copy = BOT_COPY[lang];
+    await callDevsBotApi(botToken, 'sendMessage', {
+      chat_id: chatId,
+      text: OFFICIAL_RULES_TEXT[lang],
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: copy.acceptRulesButton,
+              callback_data: `accept_rules_${tgId}`,
+            },
+          ],
+        ],
+      },
+    });
   }
 
   app.get('/api/devs-bot/set-webhook', async (req: Request, res: Response) => {
@@ -2827,7 +3143,12 @@ app.use(express.json({ limit: '5mb' }));
     const update = req.body as {
       callback_query?: {
         id?: string;
-        from?: { id?: number | string };
+        from?: {
+          id?: number | string;
+          first_name?: string;
+          last_name?: string;
+          username?: string;
+        };
         data?: string;
         message?: {
           message_id?: number;
@@ -2854,14 +3175,191 @@ app.use(express.json({ limit: '5mb' }));
     try {
       const meta = await ensureTables(sql);
 
-      // 1) Handle Admin Inline Callback Queries (approve_dev_<id> / reject_dev_<id>)
+      // 1) Handle Inline Callback Queries (set_lang_*, accept_rules_*, approve_dev_*, reject_dev_*)
       if (update?.callback_query) {
         const cb = update.callback_query;
         const cbId = String(cb.id || '');
-        const clickerId = String(cb.from?.id ?? '').trim();
+        const clickerId = toDigitsOrDefault(cb.from?.id, '');
+        const rawClickerId = String(cb.from?.id ?? '').trim();
         const cbData = String(cb.data || '').trim();
+        const msgChatId = cb.message?.chat?.id;
+        const msgId = cb.message?.message_id;
 
-        if (clickerId !== SUPER_ADMIN_TELEGRAM_ID) {
+        // 1A) Language selection callback (set_lang_uz | set_lang_ru | set_lang_en)
+        const langMatch = cbData.match(/^set_lang_(uz|ru|en)$/);
+        if (langMatch) {
+          const chosenLang = langMatch[1] as BotLang;
+          const copy = BOT_COPY[chosenLang];
+          const clickerName =
+            [cb.from?.first_name, cb.from?.last_name]
+              .filter(Boolean)
+              .join(' ')
+              .trim() || 'Developer';
+          const clickerUsername = cb.from?.username
+            ? `@${String(cb.from.username).replace(/^@+/, '')}`
+            : '';
+
+          const userRecord = clickerId
+            ? await upsertBotUserFields(sql, meta, clickerId, {
+                lang: chosenLang,
+                full_name: clickerName,
+                ...(clickerUsername ? { telegram_username: clickerUsername } : {}),
+              })
+            : null;
+
+          if (cbId) {
+            await callDevsBotApi(botToken, 'answerCallbackQuery', {
+              callback_query_id: cbId,
+              text: copy.langName,
+            });
+          }
+
+          if (msgChatId && msgId) {
+            await callDevsBotApi(botToken, 'editMessageText', {
+              chat_id: msgChatId,
+              message_id: msgId,
+              parse_mode: 'HTML',
+              text: copy.langSavedNotice,
+              reply_markup: { inline_keyboard: [] },
+            });
+          }
+
+          const targetChat = msgChatId || rawClickerId;
+          if (!targetChat || !clickerId) {
+            res.json({ ok: true });
+            return;
+          }
+
+          const currentRole = String(userRecord?.role || '');
+          const currentStatus = String(userRecord?.status || '');
+          const rulesAccepted = Boolean(userRecord?.rules_accepted);
+
+          if (currentRole === 'developer' || currentStatus === 'approved') {
+            await callDevsBotApi(botToken, 'sendMessage', {
+              chat_id: targetChat,
+              parse_mode: 'HTML',
+              text: copy.approvedGreeting(escapeTelegramHtml(clickerName)),
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: copy.openStoreButton, url: STORE_PUBLIC_URL }],
+                ],
+              },
+            });
+            res.json({ ok: true });
+            return;
+          }
+
+          if (currentRole === 'pending_dev') {
+            if (!rulesAccepted) {
+              await sendStep3RulesMessage(botToken, targetChat, chosenLang, clickerId);
+            } else {
+              await callDevsBotApi(botToken, 'sendMessage', {
+                chat_id: targetChat,
+                text: copy.pendingReviewNotice,
+              });
+            }
+            res.json({ ok: true });
+            return;
+          }
+
+          if (currentRole === 'draft_skills' && userRecord?.phone_number) {
+            await callDevsBotApi(botToken, 'sendMessage', {
+              chat_id: targetChat,
+              parse_mode: 'HTML',
+              text: copy.step2SkillsPrompt(
+                escapeTelegramHtml(String(userRecord.phone_number))
+              ),
+              reply_markup: { remove_keyboard: true },
+            });
+            res.json({ ok: true });
+            return;
+          }
+
+          await upsertBotUserFields(sql, meta, clickerId, {
+            full_name: clickerName,
+            studio_name: String(userRecord?.studio_name || '').trim() || clickerName,
+            ...(clickerUsername ? { telegram_username: clickerUsername } : {}),
+            lang: chosenLang,
+            role: 'draft_phone',
+            status: 'pending',
+            rules_accepted: false,
+          });
+          await sendStep1PhonePrompt(botToken, targetChat, chosenLang, clickerName);
+          res.json({ ok: true });
+          return;
+        }
+
+        // 1B) Applicant accepts official rules (accept_rules_<id>)
+        const rulesMatch = cbData.match(/^accept_rules_([a-zA-Z0-9_-]{1,64})$/);
+        if (rulesMatch) {
+          const targetId = rulesMatch[1];
+          const existingRows = (await sql.query(
+            `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+             FROM waney_users
+             WHERE telegram_id::text = $1 OR id::text = $1
+             LIMIT 1`,
+            [targetId]
+          )) as Array<Record<string, unknown>>;
+          const applicant = existingRows[0];
+          const userLang = normalizeBotLang(applicant?.lang);
+          const copy = BOT_COPY[userLang];
+
+          if (rawClickerId !== targetId && clickerId !== targetId) {
+            if (cbId) {
+              await callDevsBotApi(botToken, 'answerCallbackQuery', {
+                callback_query_id: cbId,
+                text: copy.onlyOwnRulesError,
+                show_alert: true,
+              });
+            }
+            res.json({ ok: true });
+            return;
+          }
+
+          const now = new Date().toISOString();
+          const updatedRows = (await sql.query(
+            `UPDATE waney_users
+             SET rules_accepted = TRUE, updated_at = $1
+             WHERE telegram_id::text = $2 OR id::text = $2
+             RETURNING ${WANEY_USERS_SELECT_COLUMNS}`,
+            [now, targetId]
+          )) as Array<Record<string, unknown>>;
+          const updatedApplicant = updatedRows[0] ?? applicant;
+          const isAlreadyApproved =
+            updatedApplicant?.role === 'developer' ||
+            updatedApplicant?.status === 'approved';
+
+          if (cbId) {
+            await callDevsBotApi(botToken, 'answerCallbackQuery', {
+              callback_query_id: cbId,
+              text: copy.rulesConfirmedCallback,
+            });
+          }
+
+          if (msgChatId && msgId) {
+            const footer = isAlreadyApproved
+              ? copy.rulesAcceptedApprovedFooter
+              : copy.rulesAcceptedUnderReviewFooter;
+            await callDevsBotApi(botToken, 'editMessageText', {
+              chat_id: msgChatId,
+              message_id: msgId,
+              text: `${OFFICIAL_RULES_TEXT[userLang]}\n\n━━━━━━━━━━━━━━\n${footer}`,
+              reply_markup: isAlreadyApproved
+                ? {
+                    inline_keyboard: [
+                      [{ text: copy.openStoreButton, url: STORE_PUBLIC_URL }],
+                    ],
+                  }
+                : { inline_keyboard: [] },
+            });
+          }
+
+          res.json({ ok: true });
+          return;
+        }
+
+        // 1C) Super Admin moderation callbacks (approve_dev_<id> | reject_dev_<id>)
+        if (rawClickerId !== SUPER_ADMIN_TELEGRAM_ID) {
           if (cbId) {
             await callDevsBotApi(botToken, 'answerCallbackQuery', {
               callback_query_id: cbId,
@@ -2873,8 +3371,8 @@ app.use(express.json({ limit: '5mb' }));
           return;
         }
 
-        const match = cbData.match(/^(approve_dev_|reject_dev_)([a-zA-Z0-9_-]{1,64})$/);
-        if (!match) {
+        const adminMatch = cbData.match(/^(approve_dev_|reject_dev_)([a-zA-Z0-9_-]{1,64})$/);
+        if (!adminMatch) {
           if (cbId) {
             await callDevsBotApi(botToken, 'answerCallbackQuery', {
               callback_query_id: cbId,
@@ -2885,8 +3383,8 @@ app.use(express.json({ limit: '5mb' }));
           return;
         }
 
-        const isApprove = match[1] === 'approve_dev_';
-        const targetId = match[2];
+        const isApprove = adminMatch[1] === 'approve_dev_';
+        const targetId = adminMatch[2];
         const nextRole = isApprove ? 'developer' : 'rejected';
         const nextStatus = isApprove ? 'approved' : 'rejected';
         const now = new Date().toISOString();
@@ -2900,8 +3398,10 @@ app.use(express.json({ limit: '5mb' }));
         )) as Array<Record<string, unknown>>;
 
         const applicant = updatedRows[0];
+        const applicantLang = normalizeBotLang(applicant?.lang);
+        const applicantCopy = BOT_COPY[applicantLang];
         const applicantChatId = String(
-          applicant?.telegram_id ?? ( /^\d{4,20}$/.test(targetId) ? targetId : '' )
+          applicant?.telegram_id ?? (/^\d{4,20}$/.test(targetId) ? targetId : '')
         ).trim();
 
         if (cbId) {
@@ -2911,13 +3411,9 @@ app.use(express.json({ limit: '5mb' }));
           });
         }
 
-        const msgChatId = cb.message?.chat?.id;
-        const msgId = cb.message?.message_id;
         if (msgChatId && msgId) {
           const originalText = String(cb.message?.text || '').trim();
-          const statusStamp = isApprove
-            ? '✅ Tasdiqlandi'
-            : '❌ Rad etildi';
+          const statusStamp = isApprove ? '✅ Tasdiqlandi' : '❌ Rad etildi';
           const editedText = `${escapeTelegramHtml(originalText)}\n\n<b>Holat:</b> ${statusStamp}`;
           await callDevsBotApi(botToken, 'editMessageText', {
             chat_id: msgChatId,
@@ -2933,19 +3429,12 @@ app.use(express.json({ limit: '5mb' }));
             await callDevsBotApi(botToken, 'sendMessage', {
               chat_id: applicantChatId,
               parse_mode: 'HTML',
-              text: [
-                '🎉 <b>Tabriklaymiz! Arizangiz tasdiqlandi!</b>',
-                '',
-                'Siz endi <b>Waney &amp; Co Store</b> platformasining rasmiy tasdiqlangan dasturchisisiz.',
-                'Quyidagi tugma orqali do‘konni ochib, <b>Profil</b> bo‘limidan ilova, o‘yin, sayt yoki Telegram botlaringizni bepul joylashingiz mumkin.',
-                '',
-                '<i>Powered by Waney &amp; Co</i>',
-              ].join('\n'),
+              text: applicantCopy.approvedNotify,
               reply_markup: {
                 inline_keyboard: [
                   [
                     {
-                      text: '🚀 Waney & Co Store’ni ochish',
+                      text: applicantCopy.openStoreButton,
                       url: STORE_PUBLIC_URL,
                     },
                   ],
@@ -2956,14 +3445,7 @@ app.use(express.json({ limit: '5mb' }));
             await callDevsBotApi(botToken, 'sendMessage', {
               chat_id: applicantChatId,
               parse_mode: 'HTML',
-              text: [
-                'Hurmatli dasturchi,',
-                '',
-                'Afsuski, sizning Waney &amp; Co Developers arizangiz hozircha tasdiqlanmadi.',
-                'Loyihalaringiz va portfolio havolalaringizni boyitib, istalgan vaqtda /start buyrug‘i orqali qaytadan ariza topshirishingiz mumkin.',
-                '',
-                '<i>Powered by Waney &amp; Co</i>',
-              ].join('\n'),
+              text: applicantCopy.rejectedNotify,
             });
           }
         }
@@ -2972,7 +3454,7 @@ app.use(express.json({ limit: '5mb' }));
         return;
       }
 
-      // 2) Handle Applicant Messages (/start -> Phone Contact -> Skills & Portfolio)
+      // 2) Handle Applicant Messages (/start | /lang -> Phone Contact -> Skills -> Rules & Admin)
       const message = update?.message;
       if (!message || !message.from || !message.chat?.id) {
         res.json({ ok: true });
@@ -3001,8 +3483,13 @@ app.use(express.json({ limit: '5mb' }));
         : '';
       const text = typeof message.text === 'string' ? message.text.trim() : '';
 
-      // /start command: greet & begin Step 1 (Share Phone Number)
-      if (text === '/start' || text.startsWith('/start ')) {
+      // /start or /lang command: show 3-language selector
+      if (
+        text === '/start' ||
+        text.startsWith('/start ') ||
+        text === '/lang' ||
+        text.startsWith('/lang ')
+      ) {
         const existingRows = (await sql.query(
           `SELECT ${WANEY_USERS_SELECT_COLUMNS}
            FROM waney_users
@@ -3012,74 +3499,39 @@ app.use(express.json({ limit: '5mb' }));
         )) as Array<Record<string, unknown>>;
         const existing = existingRows[0];
 
-        if (
-          existing &&
-          (existing.role === 'developer' || existing.status === 'approved')
-        ) {
-          await callDevsBotApi(botToken, 'sendMessage', {
-            chat_id: chatId,
-            parse_mode: 'HTML',
-            text: [
-              `Assalomu alaykum, <b>${escapeTelegramHtml(fullName)}</b>!`,
-              '',
-              'Siz allaqachon <b>Waney &amp; Co Store</b>’ning tasdiqlangan dasturchisisiz. ✅',
-              'Ilova va botlaringizni joylash uchun do‘konning <b>Profil</b> bo‘limiga o‘ting.',
-              '',
-              '<i>Powered by Waney &amp; Co</i>',
-            ].join('\n'),
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: '🚀 Waney & Co Store’ni ochish',
-                    url: STORE_PUBLIC_URL,
-                  },
-                ],
-              ],
-            },
+        if (!existing) {
+          await upsertBotUserFields(sql, meta, tgId, {
+            full_name: fullName,
+            studio_name: fullName,
+            telegram_username: username,
+            role: 'draft_phone',
+            status: 'pending',
+            lang: 'uz',
+            rules_accepted: false,
           });
-          res.json({ ok: true });
-          return;
+        } else {
+          await upsertBotUserFields(sql, meta, tgId, {
+            full_name: fullName,
+            ...(username ? { telegram_username: username } : {}),
+          });
         }
 
-        await upsertBotUserFields(sql, meta, tgId, {
-          full_name: fullName,
-          studio_name: fullName,
-          telegram_username: username,
-          role: 'draft_phone',
-          status: 'pending',
-        });
-
-        await callDevsBotApi(botToken, 'sendMessage', {
-          chat_id: chatId,
-          parse_mode: 'HTML',
-          text: [
-            `Assalomu alaykum, <b>${escapeTelegramHtml(fullName)}</b>!`,
-            '',
-            '<b>Waney &amp; Co Developers Application Bot</b> ga xush kelibsiz.',
-            'Bu yerda siz Waney &amp; Co Store platformasiga bepul ilova, o‘yin, sayt va Telegram botlarni joylash uchun dasturchi sifatida ro‘yxatdan o‘tishingiz mumkin.',
-            '',
-            '<b>1-qadam (1/2):</b> Davom etish uchun pastdagi tugma orqali telefon raqamingizni ulashing.',
-            '',
-            '<i>Powered by Waney &amp; Co</i>',
-          ].join('\n'),
-          reply_markup: {
-            keyboard: [
-              [
-                {
-                  text: '📱 Telefon raqamni ulashish',
-                  request_contact: true,
-                },
-              ],
-            ],
-            resize_keyboard: true,
-            one_time_keyboard: true,
-          },
-        });
-
+        await sendLanguageSelectionMessage(botToken, chatId);
         res.json({ ok: true });
         return;
       }
+
+      // Fetch current applicant state & saved language
+      const currentRows = (await sql.query(
+        `SELECT ${WANEY_USERS_SELECT_COLUMNS}
+         FROM waney_users
+         WHERE telegram_id::text = $1
+         LIMIT 1`,
+        [tgId]
+      )) as Array<Record<string, unknown>>;
+      const currentUser = currentRows[0];
+      const userLang = normalizeBotLang(currentUser?.lang);
+      const copy = BOT_COPY[userLang];
 
       // Step 1 completion: Phone Contact shared
       if (message.contact?.phone_number) {
@@ -3089,7 +3541,7 @@ app.use(express.json({ limit: '5mb' }));
         ) {
           await callDevsBotApi(botToken, 'sendMessage', {
             chat_id: chatId,
-            text: 'Iltimos, faqat o‘zingizning telefon raqamingizni ulashing.',
+            text: copy.ownPhoneOnly,
           });
           res.json({ ok: true });
           return;
@@ -3102,9 +3554,10 @@ app.use(express.json({ limit: '5mb' }));
 
         await upsertBotUserFields(sql, meta, tgId, {
           full_name: fullName,
-          studio_name: fullName,
+          studio_name: String(currentUser?.studio_name || '').trim() || fullName,
           telegram_username: username,
           phone_number: normalizedPhone,
+          lang: userLang,
           role: 'draft_skills',
           status: 'pending',
         });
@@ -3112,13 +3565,7 @@ app.use(express.json({ limit: '5mb' }));
         await callDevsBotApi(botToken, 'sendMessage', {
           chat_id: chatId,
           parse_mode: 'HTML',
-          text: [
-            `✅ Telefon raqamingiz qabul qilindi: <code>${escapeTelegramHtml(normalizedPhone)}</code>`,
-            '',
-            '<b>2-qadam (2/2):</b> Endi o‘z yo‘nalishingiz (Frontend, Backend, Mobile, Design, AI va h.k.) hamda portfolio / GitHub / loyiha havolalaringizni bitta xabarda yuboring.',
-            '',
-            '<i>Masalan: Fullstack (React, Node.js, PostgreSQL). GitHub: https://github.com/username</i>',
-          ].join('\n'),
+          text: copy.step2SkillsPrompt(escapeTelegramHtml(normalizedPhone)),
           reply_markup: {
             remove_keyboard: true,
           },
@@ -3128,21 +3575,8 @@ app.use(express.json({ limit: '5mb' }));
         return;
       }
 
-      // Check current applicant step from waney_users
-      const currentRows = (await sql.query(
-        `SELECT ${WANEY_USERS_SELECT_COLUMNS}
-         FROM waney_users
-         WHERE telegram_id::text = $1
-         LIMIT 1`,
-        [tgId]
-      )) as Array<Record<string, unknown>>;
-      const currentUser = currentRows[0];
-
       if (!currentUser) {
-        await callDevsBotApi(botToken, 'sendMessage', {
-          chat_id: chatId,
-          text: 'Ariza topshirishni boshlash uchun /start buyrug‘ini yuboring.',
-        });
+        await sendLanguageSelectionMessage(botToken, chatId);
         res.json({ ok: true });
         return;
       }
@@ -3152,12 +3586,12 @@ app.use(express.json({ limit: '5mb' }));
       if (currentRole === 'draft_phone') {
         await callDevsBotApi(botToken, 'sendMessage', {
           chat_id: chatId,
-          text: 'Iltimos, avval pastdagi «📱 Telefon raqamni ulashish» tugmasi orqali telefon raqamingizni yuboring.',
+          text: copy.step1Reminder,
           reply_markup: {
             keyboard: [
               [
                 {
-                  text: '📱 Telefon raqamni ulashish',
+                  text: copy.sharePhoneButton,
                   request_contact: true,
                 },
               ],
@@ -3170,12 +3604,12 @@ app.use(express.json({ limit: '5mb' }));
         return;
       }
 
-      // Step 2 completion: Skills / Stack & Portfolio Links
+      // Step 2 completion -> Step 3 (Rules & Anti-Ban Warning) + Admin Card
       if (currentRole === 'draft_skills') {
         if (!text || text.startsWith('/') || text.length < 5) {
           await callDevsBotApi(botToken, 'sendMessage', {
             chat_id: chatId,
-            text: 'Iltimos, ko‘nikmalaringiz (stack) va loyiha / portfolio havolalaringizni oddiy matn ko‘rinishida batafsil yuboring.',
+            text: copy.step2ValidationError,
           });
           res.json({ ok: true });
           return;
@@ -3186,8 +3620,10 @@ app.use(express.json({ limit: '5mb' }));
           studio_name: String(currentUser.studio_name || '').trim() || fullName,
           telegram_username: username || String(currentUser.telegram_username || ''),
           bio: text,
+          lang: userLang,
           role: 'pending_dev',
           status: 'pending',
+          rules_accepted: false,
         });
 
         const phoneDisplay = String(
@@ -3196,24 +3632,11 @@ app.use(express.json({ limit: '5mb' }));
         const usernameDisplay =
           username || String(savedUser?.telegram_username || '') || 'Yo‘q';
 
-        // Confirm submission to applicant
-        await callDevsBotApi(botToken, 'sendMessage', {
-          chat_id: chatId,
-          parse_mode: 'HTML',
-          text: [
-            '✅ <b>Arizangiz muvaffaqiyatli yuborildi!</b>',
-            '',
-            'Ma’lumotlaringiz Super Admin ko‘rib chiqishi uchun yuborildi. Tasdiqlangach sizga darhol xabar beramiz.',
-            '',
-            '<i>Powered by Waney &amp; Co</i>',
-          ].join('\n'),
-          reply_markup: { remove_keyboard: true },
-        });
-
-        // Forward full application card to Super Admin (8764505239)
+        // 1) Forward full application card to Super Admin (8764505239)
         const adminCard = [
           '🆕 <b>Yangi Developer Arizasi</b>',
           '',
+          `🌐 <b>Til:</b> ${copy.langName}`,
           `👤 <b>Ism:</b> ${escapeTelegramHtml(fullName)}`,
           `✈️ <b>Username:</b> ${escapeTelegramHtml(usernameDisplay)}`,
           `📞 <b>Telefon:</b> <code>${escapeTelegramHtml(phoneDisplay)}</code>`,
@@ -3245,15 +3668,22 @@ app.use(express.json({ limit: '5mb' }));
           },
         });
 
+        // 2) Send mandatory Official Rules & Anti-Ban Warning in chosen language
+        await sendStep3RulesMessage(botToken, chatId, userLang, tgId);
+
         res.json({ ok: true });
         return;
       }
 
       if (currentRole === 'pending_dev' || currentUser.status === 'pending') {
-        await callDevsBotApi(botToken, 'sendMessage', {
-          chat_id: chatId,
-          text: '⏳ Sizning arizangiz ko‘rib chiqilmoqda. Tasdiqlangach sizga xabar beramiz.\n\nPowered by Waney & Co',
-        });
+        if (!currentUser.rules_accepted) {
+          await sendStep3RulesMessage(botToken, chatId, userLang, tgId);
+        } else {
+          await callDevsBotApi(botToken, 'sendMessage', {
+            chat_id: chatId,
+            text: copy.pendingReviewNotice,
+          });
+        }
         res.json({ ok: true });
         return;
       }
@@ -3262,12 +3692,12 @@ app.use(express.json({ limit: '5mb' }));
         await callDevsBotApi(botToken, 'sendMessage', {
           chat_id: chatId,
           parse_mode: 'HTML',
-          text: 'Siz tasdiqlangan dasturchisiz! Do‘konni ochib mahsulotlaringizni joylashingiz mumkin.\n\n<i>Powered by Waney &amp; Co</i>',
+          text: copy.approvedGreeting(escapeTelegramHtml(fullName)),
           reply_markup: {
             inline_keyboard: [
               [
                 {
-                  text: '🚀 Waney & Co Store’ni ochish',
+                  text: copy.openStoreButton,
                   url: STORE_PUBLIC_URL,
                 },
               ],
@@ -3280,7 +3710,7 @@ app.use(express.json({ limit: '5mb' }));
 
       await callDevsBotApi(botToken, 'sendMessage', {
         chat_id: chatId,
-        text: 'Yangi ariza topshirish uchun /start buyrug‘ini yuboring.',
+        text: copy.sendStartPrompt,
       });
       res.json({ ok: true });
     } catch (err) {
