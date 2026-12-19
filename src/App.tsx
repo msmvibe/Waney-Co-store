@@ -580,53 +580,49 @@ export default function App() {
       {/* Main Content Layer */}
       <div className="relative z-10 flex-1 flex flex-col">
         {showProfileView ? (
-          <div className="mx-auto w-full max-w-[1160px] px-4 sm:px-6 pt-4 pb-16 space-y-6">
-            <div>
+          <div className="relative z-20 mx-auto w-full max-w-[1100px] px-4 sm:px-6 pt-6 sm:pt-8 pb-16 space-y-6">
+            <div className="flex items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() => {
                   setShowProfileView(false);
                   setOpenPublisherOnProfile(false);
                 }}
-                className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#E2E8F0] backdrop-blur-xl hover:bg-white/[0.1] transition-colors"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-full border border-white/[0.14] bg-[#0B0C12]/80 text-xs font-medium text-[#F8FAFC] backdrop-blur-xl hover:bg-white/[0.1] hover:border-white/25 transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Back to Showcase</span>
               </button>
             </div>
 
-            <div className="rounded-3xl border border-white/[0.1] bg-[rgba(12,13,20,0.86)] p-2 sm:p-4 backdrop-blur-2xl shadow-2xl">
-              <div className="rounded-2xl bg-white text-[#202124] overflow-hidden">
-                <ProfileView
-                  activeTelegramId={activeTelegramId}
-                  developer={developer}
-                  developerProducts={developerProducts}
-                  officialProducts={products.filter((p) => p.source === 'official')}
-                  isLoadingStatus={isLoadingDevStatus}
-                  pendingDevelopers={pendingDevelopers}
-                  pendingProducts={pendingProducts}
-                  isLoadingModeration={isLoadingModeration}
-                  t={t}
-                  initialOpenPublisher={openPublisherOnProfile}
-                  onResetOpenPublisher={() => setOpenPublisherOnProfile(false)}
-                  onConnectTelegramId={handleConnectTelegramId}
-                  onRefreshStatus={() =>
-                    void loadDeveloperAndModeration(activeTelegramId)
-                  }
-                  onSubmitApplication={handleSubmitDeveloperApplication}
-                  onSignOut={handleSignOut}
-                  onPublishProduct={handlePublishDeveloperProduct}
-                  onUpdateProduct={handleUpdateDeveloperProduct}
-                  onDeleteProduct={handleDeleteDeveloperProduct}
-                  onSelectProduct={(p) => setSelectedProductId(p.id)}
-                  onRefreshModeration={() =>
-                    void loadDeveloperAndModeration(activeTelegramId)
-                  }
-                  onModerateDeveloper={handleModerateDeveloper}
-                  onModerateProduct={handleModerateProduct}
-                />
-              </div>
-            </div>
+            <ProfileView
+              activeTelegramId={activeTelegramId}
+              developer={developer}
+              developerProducts={developerProducts}
+              officialProducts={products.filter((p) => p.source === 'official')}
+              isLoadingStatus={isLoadingDevStatus}
+              pendingDevelopers={pendingDevelopers}
+              pendingProducts={pendingProducts}
+              isLoadingModeration={isLoadingModeration}
+              t={t}
+              initialOpenPublisher={openPublisherOnProfile}
+              onResetOpenPublisher={() => setOpenPublisherOnProfile(false)}
+              onConnectTelegramId={handleConnectTelegramId}
+              onRefreshStatus={() =>
+                void loadDeveloperAndModeration(activeTelegramId)
+              }
+              onSubmitApplication={handleSubmitDeveloperApplication}
+              onSignOut={handleSignOut}
+              onPublishProduct={handlePublishDeveloperProduct}
+              onUpdateProduct={handleUpdateDeveloperProduct}
+              onDeleteProduct={handleDeleteDeveloperProduct}
+              onSelectProduct={(p) => setSelectedProductId(p.id)}
+              onRefreshModeration={() =>
+                void loadDeveloperAndModeration(activeTelegramId)
+              }
+              onModerateDeveloper={handleModerateDeveloper}
+              onModerateProduct={handleModerateProduct}
+            />
           </div>
         ) : (
           <main className="flex-1 flex flex-col justify-between pt-3 sm:pt-5 pb-10">
@@ -759,7 +755,7 @@ export default function App() {
               </button>
 
               <a
-                href="https://t.me/waneyco_devsbot"
+                href="https://t.me/waneyco_supportbot"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-[#94A3B8] hover:text-white transition-colors whitespace-nowrap"

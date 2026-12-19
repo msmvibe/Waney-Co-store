@@ -33,27 +33,19 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
             No apps found
           </p>
           <p className="text-sm text-[#94A3B8]">
-            Switch category filters or submit your product to Waney &amp; Co Store.
+            Switch category filters to browse all available products.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {onResetFilter && (
+          {onResetFilter && (
+            <div className="flex items-center justify-center pt-2">
               <button
                 type="button"
                 onClick={onResetFilter}
-                className="h-10 rounded-xl border border-white/[0.14] bg-white/[0.06] px-5 text-xs font-semibold text-white hover:bg-white/[0.12]"
+                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-white transition-all hover:opacity-95"
               >
                 Show All
               </button>
-            )}
-            <a
-              href="https://t.me/waneyco_devsbot"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="spatial-cta-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white"
-            >
-              + Submit App
-            </a>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     );

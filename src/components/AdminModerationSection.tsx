@@ -69,21 +69,21 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
   return (
     <section
       aria-labelledby="admin-moderation-heading"
-      className="rounded-2xl border border-[#01875F]/25 bg-[#F8FBF9] p-5 sm:p-6 space-y-6"
+      className="glass-obsidian-card rounded-3xl p-5 sm:p-6 space-y-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#01875F]/15">
-        <div className="flex items-center gap-2.5">
-          <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#01875F] text-white shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3">
+          <div className="spatial-cta-primary inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#F8FAFC] shrink-0">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
             <h2
               id="admin-moderation-heading"
-              className="text-base sm:text-lg font-semibold text-[#202124]"
+              className="font-display text-base sm:text-lg font-semibold text-[#F8FAFC]"
             >
               {t.adminModerationHeading}
             </h2>
-            <p className="text-xs text-[#5F6368] font-mono-tabular">
+            <p className="text-xs text-[#94A3B8] font-mono-tabular">
               Super Admin · ID 8764505239
             </p>
           </div>
@@ -93,7 +93,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
           type="button"
           onClick={onRefresh}
           disabled={isLoading}
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] transition-colors disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-[#F8FAFC] transition-colors disabled:opacity-60"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
@@ -106,14 +106,14 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
       {/* Pending Developers */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-[#01875F]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-[#202124]">
+          <UserCheck className="w-4 h-4 text-[#A5B4FC]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-[#F8FAFC]">
             {t.adminPendingDevelopers} ({pendingDevelopers.length})
           </h3>
         </div>
 
         {pendingDevelopers.length === 0 ? (
-          <div className="rounded-xl border border-[#E8EAED] bg-white px-4 py-6 text-center text-xs text-[#5F6368]">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-6 text-center text-xs text-[#94A3B8]">
             {t.adminEmptyQueue}
           </div>
         ) : (
@@ -123,20 +123,20 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
               return (
                 <div
                   key={dev.telegramId}
-                  className="rounded-xl border border-[#E8EAED] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center flex-wrap gap-2">
-                      <p className="text-sm font-semibold text-[#202124]">
+                      <p className="text-sm font-semibold text-[#F8FAFC]">
                         {dev.studioName}
                       </p>
-                      <span className="text-xs text-[#5F6368]">
+                      <span className="text-xs text-[#94A3B8]">
                         ({dev.fullName})
                       </span>
                     </div>
 
-                    <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#5F6368]">
-                      <span className="inline-flex items-center gap-1 text-[#01875F] font-medium">
+                    <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#94A3B8]">
+                      <span className="inline-flex items-center gap-1 text-[#A5B4FC] font-medium">
                         <Send className="w-3 h-3" aria-hidden="true" />
                         {dev.telegramUsername}
                       </span>
@@ -150,7 +150,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                     </div>
 
                     {dev.bio && (
-                      <p className="text-xs text-[#5F6368] leading-relaxed">
+                      <p className="text-xs text-[#CBD5E1] leading-relaxed">
                         {dev.bio}
                       </p>
                     )}
@@ -163,7 +163,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                       onClick={() =>
                         void handleDevAction(dev.telegramId, 'approved')
                       }
-                      className="h-9 px-3.5 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs font-medium text-white transition-colors whitespace-nowrap disabled:opacity-60"
+                      className="spatial-cta-primary h-9 px-3.5 rounded-xl text-xs font-medium text-[#F8FAFC] transition-all whitespace-nowrap disabled:opacity-60"
                     >
                       {t.adminApproveButton}
                     </button>
@@ -173,7 +173,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                       onClick={() =>
                         void handleDevAction(dev.telegramId, 'rejected')
                       }
-                      className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-red-50 hover:text-red-600 text-xs font-medium text-[#5F6368] transition-colors whitespace-nowrap disabled:opacity-60"
+                      className="h-9 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:border-rose-400/35 hover:bg-rose-500/12 hover:text-rose-300 text-xs font-medium text-[#94A3B8] transition-colors whitespace-nowrap disabled:opacity-60"
                     >
                       {t.adminRejectButton}
                     </button>
@@ -187,12 +187,12 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
 
       {/* Pending Products */}
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-[#202124]">
+        <h3 className="text-sm font-semibold text-[#F8FAFC]">
           {t.adminPendingProducts} ({pendingProducts.length})
         </h3>
 
         {pendingProducts.length === 0 ? (
-          <div className="rounded-xl border border-[#E8EAED] bg-white px-4 py-6 text-center text-xs text-[#5F6368]">
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-6 text-center text-xs text-[#94A3B8]">
             {t.adminEmptyQueue}
           </div>
         ) : (
@@ -205,7 +205,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
               return (
                 <div
                   key={prod.id}
-                  className="rounded-xl border border-[#E8EAED] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <AppIcon
@@ -216,31 +216,38 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center flex-wrap gap-2">
-                        <p className="text-sm font-semibold text-[#202124]">
+                        <p className="text-sm font-semibold text-[#F8FAFC]">
                           {prod.title}
                         </p>
-                        <span className="text-xs font-medium text-[#01875F]">
+                        <span className="text-xs font-medium text-[#A5B4FC]">
                           {t.freeLabel}
                         </span>
                       </div>
 
-                      <p className="text-xs text-[#5F6368]">
-                        {prod.category} · {prod.platform} ·{' '}
-                        <span className="font-mono-tabular">{prod.version}</span>{' '}
+                      <p className="text-xs text-[#94A3B8]">
+                        {prod.category} · {prod.platform}
+                        {prod.version ? (
+                          <>
+                            {' '}·{' '}
+                            <span className="font-mono-tabular">{prod.version}</span>
+                          </>
+                        ) : null}{' '}
                         · {prod.authorName}
                         {prod.authorTelegram ? ` (${prod.authorTelegram})` : ''}
                       </p>
 
-                      <p className="text-xs text-[#5F6368] line-clamp-2">
-                        {prod.tagline}
-                      </p>
+                      {prod.tagline && (
+                        <p className="text-xs text-[#CBD5E1] line-clamp-2">
+                          {prod.tagline}
+                        </p>
+                      )}
 
                       {safeActionHref !== '#' && (
                         <a
                           href={safeActionHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#01875F] hover:underline break-all"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#A5B4FC] hover:text-[#F8FAFC] hover:underline break-all transition-colors"
                         >
                           <span>{prod.actionUrl}</span>
                           <ExternalLink className="w-3 h-3 shrink-0" />
@@ -256,7 +263,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                       onClick={() =>
                         void handleProductAction(prod.id, 'approved')
                       }
-                      className="h-9 px-3.5 rounded-xl bg-[#01875F] hover:bg-[#017553] text-xs font-medium text-white transition-colors whitespace-nowrap disabled:opacity-60"
+                      className="spatial-cta-primary h-9 px-3.5 rounded-xl text-xs font-medium text-[#F8FAFC] transition-all whitespace-nowrap disabled:opacity-60"
                     >
                       {t.adminApproveButton}
                     </button>
@@ -266,7 +273,7 @@ export const AdminModerationSection: React.FC<AdminModerationSectionProps> = ({
                       onClick={() =>
                         void handleProductAction(prod.id, 'rejected')
                       }
-                      className="h-9 px-3.5 rounded-xl border border-[#DADCE0] bg-white hover:bg-red-50 hover:text-red-600 text-xs font-medium text-[#5F6368] transition-colors whitespace-nowrap disabled:opacity-60"
+                      className="h-9 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:border-rose-400/35 hover:bg-rose-500/12 hover:text-rose-300 text-xs font-medium text-[#94A3B8] transition-colors whitespace-nowrap disabled:opacity-60"
                     >
                       {t.adminRejectButton}
                     </button>

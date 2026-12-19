@@ -375,27 +375,19 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
             No apps in this realm yet
           </p>
           <p className="text-sm text-[#94A3B8] leading-relaxed">
-            Try switching categories or submit your own product through our developer portal.
+            Try switching to another category to explore available apps.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {onResetFilter && (
+          {onResetFilter && (
+            <div className="flex items-center justify-center pt-2">
               <button
                 type="button"
                 onClick={onResetFilter}
-                className="h-10 rounded-xl border border-white/[0.14] bg-white/[0.06] px-5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12]"
+                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-white transition-all hover:opacity-95"
               >
                 Show All
               </button>
-            )}
-            <a
-              href="https://t.me/waneyco_devsbot"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="spatial-cta-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white"
-            >
-              + Submit App
-            </a>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     );

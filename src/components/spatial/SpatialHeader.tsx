@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Plus, Search } from 'lucide-react';
+import { MessageSquare, Search } from 'lucide-react';
 import {
   SPATIAL_CATEGORY_FILTERS,
   type SpatialCategoryFilter,
@@ -81,7 +81,7 @@ export const SpatialHeader: React.FC<SpatialHeaderProps> = ({
             </nav>
           )}
 
-          {/* Zone 3: Instant Search Trigger (⌘K) + "+ Submit App" */}
+          {/* Zone 3: Instant Search Trigger (⌘K) + Support Link */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -96,14 +96,13 @@ export const SpatialHeader: React.FC<SpatialHeaderProps> = ({
             </button>
 
             <a
-              href="https://t.me/waneyco_devsbot"
+              href="https://t.me/waneyco_supportbot"
               target="_blank"
               rel="noopener noreferrer"
-              className="spatial-cta-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3 sm:px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.05] px-3 sm:px-3.5 text-xs font-medium text-[#E2E8F0] whitespace-nowrap shrink-0 transition-colors hover:border-[#7C3AED]/50 hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
-              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Submit App</span>
-              <span className="sm:hidden">Submit</span>
+              <MessageSquare className="h-3.5 w-3.5 shrink-0 text-[#818CF8]" aria-hidden="true" />
+              <span>Support</span>
             </a>
           </div>
         </div>
