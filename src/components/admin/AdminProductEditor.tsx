@@ -76,7 +76,7 @@ function createInitialForm(
     description: '',
     category: defaultCategory,
     platform: CATEGORY_CONFIG[defaultCategory].defaultPlatform,
-    version: 'v1.0.0',
+    version: '',
     iconUrl: STUDIO_ICON_PRESETS[defaultCategory],
     previewUrl: HERO_BACKDROP_IMAGE,
     screenshots: [],
@@ -257,10 +257,6 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       setFormError('Mahsulot nomini kiriting.');
       return;
     }
-    if (!formState.tagline.trim()) {
-      setFormError('Qisqa tavsifni (tagline) kiriting.');
-      return;
-    }
     if (!formState.actionUrl.trim() || formState.actionUrl.trim() === 'https://') {
       setFormError('Open yoki Install havolasini kiriting.');
       return;
@@ -289,7 +285,7 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
       tagline: formState.tagline.trim(),
       description: formState.description.trim() || formState.tagline.trim(),
       platform: formState.platform.trim() || activeConfig.defaultPlatform,
-      version: formState.version.trim() || 'v1.0.0',
+      version: formState.version.trim(),
       iconUrl: formState.iconUrl.trim() || STUDIO_ICON_PRESETS[formState.category],
       previewUrl:
         parsedScreenshots[0] || formState.previewUrl?.trim() || HERO_BACKDROP_IMAGE,
@@ -316,10 +312,9 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
   };
 
   const previewTitle = formState.title.trim() || 'Yangi mahsulot nomi';
-  const previewTagline =
-    formState.tagline.trim() || 'Qisqa ta’rif bu yerda aks etadi';
+  const previewTagline = formState.tagline.trim() || formState.description.trim();
   const previewPlatform = formState.platform.trim() || activeConfig.defaultPlatform;
-  const previewVersion = formState.version.trim() || 'v1.0.0';
+  const previewVersion = formState.version.trim();
   const previewHeroImg = parsedScreenshots[0] || HERO_BACKDROP_IMAGE;
 
   return (
@@ -403,64 +398,21 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="studio-title"
-                  className="block text-xs font-medium text-[#C4C7C5] mb-1.5"
-                >
-                  Mahsulot nomi
-                </label>
-                <input
-                  id="studio-title"
-                  type="text"
-                  value={formState.title}
-                  onChange={(e) =>
-                    setFormState((prev) => ({ ...prev, title: e.target.value }))
-                  }
-                  placeholder="Masalan: FocusRing"
-                  className="w-full h-10 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3.5 text-sm text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="studio-version"
-                  className="block text-xs font-medium text-[#C4C7C5] mb-1.5"
-                >
-                  Versiya
-                </label>
-                <input
-                  id="studio-version"
-                  type="text"
-                  value={formState.version}
-                  onChange={(e) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      version: e.target.value,
-                    }))
-                  }
-                  placeholder="v1.0.0"
-                  className="w-full h-10 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3.5 text-sm font-mono-tabular text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
-                />
-              </div>
-            </div>
-
             <div>
               <label
-                htmlFor="studio-tagline"
+                htmlFor="studio-title"
                 className="block text-xs font-medium text-[#C4C7C5] mb-1.5"
               >
-                Qisqa shior (Tagline)
+                Mahsulot nomi
               </label>
               <input
-                id="studio-tagline"
+                id="studio-title"
                 type="text"
-                value={formState.tagline}
+                value={formState.title}
                 onChange={(e) =>
-                  setFormState((prev) => ({ ...prev, tagline: e.target.value }))
+                  setFormState((prev) => ({ ...prev, title: e.target.value }))
                 }
-                placeholder="Bir qatorli aniq ta’rif"
+                placeholder="Masalan: FocusRing"
                 className="w-full h-10 rounded-xl bg-[#1E1F20] border border-white/[0.08] px-3.5 text-sm text-white placeholder:text-[#747775] focus:outline-none focus:border-[#01875F]"
               />
             </div>
@@ -942,15 +894,22 @@ export const AdminProductEditor: React.FC<AdminProductEditorProps> = ({
                     Waney &amp; Co
                   </p>
                   <p className="text-xs text-[#5F6368] truncate">
-                    {previewPlatform} ·{' '}
-                    <span className="font-mono-tabular">{previewVersion}</span>
+                    {previewPlatform}
+                    {previewVersion && (
+                      <>
+                        {' '}·{' '}
+                        <span className="font-mono-tabular">{previewVersion}</span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-[#5F6368] leading-relaxed line-clamp-2">
-                {previewTagline}
-              </p>
+              {previewTagline && (
+                <p className="text-xs text-[#5F6368] leading-relaxed line-clamp-2">
+                  {previewTagline}
+                </p>
+              )}
 
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="inline-flex items-center justify-center h-9 px-6 rounded-lg bg-[#01875F] text-white text-xs font-medium">

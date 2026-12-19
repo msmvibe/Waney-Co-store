@@ -144,7 +144,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [platform, setPlatform] = useState(
     CATEGORY_CONFIG['Mobile Apps'].defaultPlatform
   );
-  const [version, setVersion] = useState('v1.0.0');
+  const [version, setVersion] = useState('');
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
   const [actionUrl, setActionUrl] = useState('https://');
@@ -234,7 +234,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setCategory('Mobile Apps');
     setTitle('');
     setPlatform(CATEGORY_CONFIG['Mobile Apps'].defaultPlatform);
-    setVersion('v1.0.0');
+    setVersion('');
     setTagline('');
     setDescription('');
     setActionUrl('https://');
@@ -372,10 +372,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       setFormError('Mahsulot nomini kiriting.');
       return;
     }
-    if (!tagline.trim()) {
-      setFormError('Qisqa ta’rifni kiriting.');
-      return;
-    }
     const trimmedUrl = actionUrl.trim();
     if (
       !trimmedUrl ||
@@ -409,7 +405,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         description: description.trim() || tagline.trim(),
         category,
         platform: platform.trim() || CATEGORY_CONFIG[category].defaultPlatform,
-        version: version.trim() || 'v1.0.0',
+        version: version.trim(),
         iconUrl: iconUrl.trim() || STUDIO_ICON_PRESETS[category],
         previewUrl: finalScreenshots[0] || HERO_BACKDROP_IMAGE,
         screenshots:
@@ -418,7 +414,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         androidUrl: cleanAndroid || undefined,
         windowsUrl: cleanWindows || undefined,
         macUrl: cleanMac || undefined,
-        features: [tagline.trim()],
+        features: description.trim()
+          ? [description.trim()]
+          : tagline.trim()
+          ? [tagline.trim()]
+          : [],
         requirements:
           platform.trim() || CATEGORY_CONFIG[category].defaultPlatform,
         isFeatured: isSuperAdmin ? isFeaturedInput : false,
@@ -531,55 +531,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="comm-title"
-              className="block text-xs font-medium text-[#202124] mb-1.5"
-            >
-              Mahsulot nomi
-            </label>
-            <input
-              id="comm-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Masalan: Tashkent Bus Bot"
-              className="w-full h-10 rounded-xl border border-[#DADCE0] px-3.5 text-sm text-[#202124] focus:outline-none focus:border-[#01875F]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="comm-version"
-              className="block text-xs font-medium text-[#202124] mb-1.5"
-            >
-              {t.versionLabel}
-            </label>
-            <input
-              id="comm-version"
-              type="text"
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              placeholder="v1.0.0"
-              className="w-full h-10 rounded-xl border border-[#DADCE0] px-3.5 text-sm font-mono-tabular text-[#202124] focus:outline-none focus:border-[#01875F]"
-            />
-          </div>
-        </div>
-
         <div>
           <label
-            htmlFor="comm-tagline"
+            htmlFor="comm-title"
             className="block text-xs font-medium text-[#202124] mb-1.5"
           >
-            Qisqa ta’rif
+            Mahsulot nomi
           </label>
           <input
-            id="comm-tagline"
+            id="comm-title"
             type="text"
-            value={tagline}
-            onChange={(e) => setTagline(e.target.value)}
-            placeholder="Bir qatorli qisqa tavsif..."
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Masalan: Tashkent Bus Bot"
             className="w-full h-10 rounded-xl border border-[#DADCE0] px-3.5 text-sm text-[#202124] focus:outline-none focus:border-[#01875F]"
           />
         </div>
@@ -1171,8 +1135,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-[#5F6368] truncate">
-                      {product.category} · {product.platform} ·{' '}
-                      <span className="font-mono-tabular">{product.version}</span>{' '}
+                      {product.category} · {product.platform}
+                      {product.version && (
+                        <>
+                          {' '}·{' '}
+                          <span className="font-mono-tabular">{product.version}</span>
+                        </>
+                      )}{' '}
                       · <span className="text-[#01875F] font-medium">{t.freeLabel}</span>
                     </p>
                   </div>
@@ -1516,8 +1485,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-[#5F6368] truncate">
-                        {product.category} · {product.platform} ·{' '}
-                        <span className="font-mono-tabular">{product.version}</span>{' '}
+                        {product.category} · {product.platform}
+                        {product.version && (
+                          <>
+                            {' '}·{' '}
+                            <span className="font-mono-tabular">{product.version}</span>
+                          </>
+                        )}{' '}
                         ·{' '}
                         <span className="text-[#01875F] font-medium">
                           {t.freeLabel}

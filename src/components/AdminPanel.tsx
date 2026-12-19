@@ -291,8 +291,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span>{product.category}</span>
               <span aria-hidden="true">·</span>
               <span>{product.platform}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular">{product.version}</span>
+              {product.version && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">{product.version}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span className="font-medium text-[#E3E3E3]">
                 {config.actionLabel}
@@ -301,13 +305,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span className="inline-flex items-center gap-1 rounded-md bg-[#1E1F20] border border-white/[0.08] px-2 py-0.5 text-[11px] font-mono-tabular tabular-nums text-[#34D399]">
                 <Download className="w-3 h-3" aria-hidden="true" />
                 {(product.downloadsCount ?? 0).toLocaleString('en-US')}{' '}
-                {config.actionLabel === 'Install' ? 'yuklab olish' : 'ochilish'}
+                {config.actionLabel === 'Play' ? 'yuklab olish' : 'ochilish'}
               </span>
             </div>
 
-            <p className="mt-1 text-xs text-[#747775] truncate max-w-xl">
-              {product.tagline}
-            </p>
+            {product.tagline && (
+              <p className="mt-1 text-xs text-[#747775] truncate max-w-xl">
+                {product.tagline}
+              </p>
+            )}
           </div>
         </div>
 

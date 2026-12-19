@@ -522,7 +522,7 @@ function mapProductRow(row: Record<string, unknown>) {
     description: String(row.description ?? ''),
     category: String(row.category ?? 'Mobile Apps'),
     platform: String(row.platform ?? ''),
-    version: String(row.version ?? 'v1.0.0'),
+    version: String(row.version ?? ''),
     iconUrl: sanitizeMediaUrl(rawIcon) || String(rawIcon ?? ''),
     previewUrl,
     screenshotUrl: sanitizeMediaUrl(row.screenshot_url) || undefined,
@@ -1824,7 +1824,7 @@ app.use(express.json({ limit: '5mb' }));
     const description = String(body?.description ?? tagline).trim();
     const category = String(body?.category ?? 'Mobile Apps').trim();
     const platform = String(body?.platform ?? '').trim();
-    const version = String(body?.version ?? 'v1.0.0').trim();
+    const version = String(body?.version ?? '').trim();
     const storedIconValue =
       toStoredMediaValue(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
     const storedScreenshots = toStoredScreenshotsList(
@@ -1838,15 +1838,19 @@ app.use(express.json({ limit: '5mb' }));
     const rawWindowsUrl = String(body?.windowsUrl ?? '').trim();
     const rawMacUrl = String(body?.macUrl ?? '').trim();
     const features = Array.isArray(body?.features)
-      ? body.features.map(String)
-      : [tagline];
+      ? body.features.map(String).filter((s) => s.trim().length > 0)
+      : description
+      ? [description]
+      : tagline
+      ? [tagline]
+      : [];
     const requirements = String(body?.requirements ?? platform).trim();
     const authorName = String(body?.authorName ?? 'Developer').trim();
     const authorTelegram = String(body?.authorTelegram ?? '').trim();
 
-    if (!title || !tagline || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
+    if (!title || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
       res.status(400).json({
-        error: 'Mahsulot nomi, ta’rifi va to‘g‘ri https:// havolasini kiriting.',
+        error: 'Mahsulot nomi va to‘g‘ri https:// havolasini kiriting.',
       });
       return;
     }
@@ -2154,7 +2158,7 @@ app.use(express.json({ limit: '5mb' }));
     const description = String(body?.description ?? tagline).trim();
     const category = String(body?.category ?? 'Mobile Apps').trim();
     const platform = String(body?.platform ?? '').trim();
-    const version = String(body?.version ?? 'v1.0.0').trim();
+    const version = String(body?.version ?? '').trim();
     const storedIconValue =
       toStoredMediaValue(body?.iconUrl) || String(body?.iconUrl ?? '').trim();
     const storedScreenshots = toStoredScreenshotsList(
@@ -2168,13 +2172,17 @@ app.use(express.json({ limit: '5mb' }));
     const rawWindowsUrl = String(body?.windowsUrl ?? '').trim();
     const rawMacUrl = String(body?.macUrl ?? '').trim();
     const features = Array.isArray(body?.features)
-      ? body.features.map(String)
-      : [tagline];
+      ? body.features.map(String).filter((s) => s.trim().length > 0)
+      : description
+      ? [description]
+      : tagline
+      ? [tagline]
+      : [];
     const requirements = String(body?.requirements ?? platform).trim();
 
-    if (!title || !tagline || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
+    if (!title || !/^https?:\/\/[^\s]+$/i.test(actionUrl)) {
       res.status(400).json({
-        error: 'Mahsulot nomi, ta’rifi va to‘g‘ri https:// havolasini kiriting.',
+        error: 'Mahsulot nomi va to‘g‘ri https:// havolasini kiriting.',
       });
       return;
     }

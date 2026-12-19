@@ -230,10 +230,15 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                         {product.title}
                       </p>
                       <p className="text-xs text-[#9AA0A6] truncate">
-                        {product.category} · {product.platform} ·{' '}
-                        <span className="font-mono-tabular">
-                          {product.version}
-                        </span>
+                        {product.category} · {product.platform}
+                        {product.version && (
+                          <>
+                            {' '}·{' '}
+                            <span className="font-mono-tabular">
+                              {product.version}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>

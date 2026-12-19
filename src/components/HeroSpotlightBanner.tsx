@@ -262,10 +262,14 @@ export const HeroSpotlightBanner: React.FC<HeroSpotlightBannerProps> = ({
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{activeProduct.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular text-zinc-400">
-                    {activeProduct.version}
-                  </span>
+                  {activeProduct.version && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-tabular text-zinc-400">
+                        {activeProduct.version}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 

@@ -126,26 +126,26 @@ export const CATEGORY_CONFIG: Record<
   {
     title: string;
     shortLabel: string;
-    actionLabel: 'Install' | 'Open';
+    actionLabel: 'Play' | 'Open';
     defaultPlatform: string;
   }
 > = {
   'Mobile Apps': {
     title: 'Mobile Apps',
     shortLabel: 'Mobile App',
-    actionLabel: 'Install',
+    actionLabel: 'Play',
     defaultPlatform: 'Android / iOS',
   },
   'PC Apps': {
     title: 'PC Apps',
     shortLabel: 'PC App',
-    actionLabel: 'Install',
+    actionLabel: 'Play',
     defaultPlatform: 'Windows / Mac',
   },
   Games: {
     title: 'Games',
     shortLabel: 'Game',
-    actionLabel: 'Install',
+    actionLabel: 'Play',
     defaultPlatform: 'Windows / Mac',
   },
   Websites: {

@@ -22,7 +22,7 @@ export const GooglePlayCard: React.FC<GooglePlayCardProps> = ({
   onSelect,
   fullWidth = false,
 }) => {
-  const actionLabel = CATEGORY_CONFIG[product.category]?.actionLabel || 'Install';
+  const actionLabel = CATEGORY_CONFIG[product.category]?.actionLabel || 'Play';
   const smartDownloadHref = getSmartAppDownloadUrl(product.id);
   const platformBadges = getProductPlatformBadges(product);
 

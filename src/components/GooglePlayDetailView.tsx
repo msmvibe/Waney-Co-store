@@ -198,18 +198,22 @@ export const GooglePlayDetailView: React.FC<GooglePlayDetailViewProps> = ({
                 </span>
               </>
             )}
-            <span className="font-mono-tabular text-[#202124] font-medium">
-              {product.version}
-            </span>
-            <span aria-hidden="true" className="text-[#DADCE0]">
-              |
-            </span>
+            {product.version && (
+              <>
+                <span className="font-mono-tabular text-[#202124] font-medium">
+                  {product.version}
+                </span>
+                <span aria-hidden="true" className="text-[#DADCE0]">
+                  |
+                </span>
+              </>
+            )}
             <span>{product.platform}</span>
             <span aria-hidden="true" className="text-[#DADCE0]">
               |
             </span>
             <span className="tabular-nums">
-              {config.actionLabel === 'Install'
+              {config.actionLabel === 'Play'
                 ? t.installsCountLabel(
                     formatCompactCount(product.downloadsCount ?? 0)
                   )
