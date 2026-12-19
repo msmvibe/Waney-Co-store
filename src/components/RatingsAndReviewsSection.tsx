@@ -79,46 +79,44 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
   return (
     <section
       aria-labelledby="ratings-reviews-heading"
-      className="pt-8 border-t border-[#E8EAED] space-y-8 max-w-3xl"
+      className="pt-8 border-t border-white/[0.08] space-y-8"
     >
-      {/* Header */}
       <h2
         id="ratings-reviews-heading"
-        className="text-lg sm:text-xl font-semibold text-[#202124]"
+        className="font-display text-lg sm:text-xl font-semibold text-[#F8FAFC]"
       >
         {t.ratingsAndReviews}
       </h2>
 
-      {/* Rating Summary & 5-to-1 Star Progress Bars */}
+      {/* Rating Summary & 5-to-1 Bars */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-8 sm:gap-12">
-        {/* Left Average Score */}
         <div className="shrink-0 space-y-1.5">
-          <div className="text-5xl font-semibold text-[#202124] tracking-tight tabular-nums">
+          <div className="font-display text-5xl font-bold text-[#F8FAFC] tracking-tight tabular-nums">
             {summary.totalCount > 0 ? summary.average.toFixed(1) : '0.0'}
           </div>
           <div className="flex items-center gap-0.5" aria-hidden="true">
             {CLICKABLE_STARS.map((star) => {
-              const filled = summary.totalCount > 0 && star <= Math.round(summary.average);
+              const filled =
+                summary.totalCount > 0 && star <= Math.round(summary.average);
               return (
                 <Star
                   key={star}
                   className={`w-4 h-4 ${
                     filled
-                      ? 'fill-[#01875F] text-[#01875F]'
-                      : 'fill-[#E8EAED] text-[#E8EAED]'
+                      ? 'fill-[#818CF8] text-[#818CF8]'
+                      : 'fill-white/10 text-white/15'
                   }`}
                 />
               );
             })}
           </div>
-          <p className="text-xs text-[#5F6368] tabular-nums">
+          <p className="text-xs text-[#94A3B8] tabular-nums">
             {summary.totalCount > 0
               ? t.reviewsCountLabel(summary.totalCount)
               : t.noRatingsYet}
           </p>
         </div>
 
-        {/* Right 5-to-1 Distribution Bars */}
         <div className="flex-1 space-y-2 max-w-md">
           {STAR_LEVELS.map((level) => {
             const count = summary.distribution[level];
@@ -128,12 +126,12 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
                 : 0;
             return (
               <div key={level} className="flex items-center gap-3 text-xs">
-                <span className="w-4 text-right font-mono-tabular text-[#5F6368] shrink-0">
+                <span className="w-4 text-right font-mono-tabular text-[#94A3B8] shrink-0">
                   {level}
                 </span>
-                <div className="flex-1 h-2.5 rounded-full bg-[#F1F3F4] overflow-hidden">
+                <div className="flex-1 h-2 rounded-full bg-white/[0.08] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#01875F] transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -143,17 +141,17 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
         </div>
       </div>
 
-      {/* Interactive Rate & Write a Review Form */}
+      {/* Review Composer Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[#E8EAED] bg-[#F8F9FA] p-5 sm:p-6 space-y-4"
+        className="rounded-2xl border border-white/[0.1] bg-white/[0.03] p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#202124]">
+            <h3 className="text-sm font-semibold text-[#F8FAFC]">
               {t.rateThisApp}
             </h3>
-            <p className="text-xs text-[#5F6368]">{t.selectStarsHint}</p>
+            <p className="text-xs text-[#94A3B8]">{t.selectStarsHint}</p>
           </div>
 
           <div
@@ -176,13 +174,13 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
                     setSelectedRating(star);
                     if (errorMsg) setErrorMsg('');
                   }}
-                  className="p-1.5 rounded-lg hover:bg-white transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F]"
+                  className="p-1.5 rounded-lg hover:bg-white/[0.08] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
                 >
                   <Star
                     className={`w-6 h-6 transition-colors ${
                       isHighlighted
-                        ? 'fill-[#01875F] text-[#01875F]'
-                        : 'fill-transparent text-[#80868B]'
+                        ? 'fill-[#818CF8] text-[#818CF8]'
+                        : 'fill-transparent text-[#64748B]'
                     }`}
                   />
                 </button>
@@ -191,11 +189,11 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
           </div>
         </div>
 
-        <div className="space-y-3">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
             <label
               htmlFor="review-author-name"
-              className="block text-xs font-medium text-[#202124] mb-1"
+              className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
             >
               {t.nameLabel}
             </label>
@@ -205,14 +203,14 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
               value={authorName}
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder={t.namePlaceholder}
-              className="w-full h-10 rounded-lg bg-white border border-[#DADCE0] px-3.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:border-[#01875F]"
+              className="w-full h-10 rounded-xl bg-[#0B0C12] border border-white/[0.12] px-3.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]"
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label
               htmlFor="review-comment"
-              className="block text-xs font-medium text-[#202124] mb-1"
+              className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
             >
               {t.commentLabel}
             </label>
@@ -222,13 +220,13 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder={t.commentPlaceholder}
-              className="w-full rounded-lg bg-white border border-[#DADCE0] p-3 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:border-[#01875F]"
+              className="w-full rounded-xl bg-[#0B0C12] border border-white/[0.12] p-3 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]"
             />
           </div>
         </div>
 
         {errorMsg && (
-          <p role="alert" className="text-xs font-medium text-red-600">
+          <p role="alert" className="text-xs font-medium text-rose-400">
             {errorMsg}
           </p>
         )}
@@ -236,7 +234,7 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="submit"
-            className="inline-flex items-center justify-center h-10 px-6 rounded-lg bg-[#01875F] hover:bg-[#017553] text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F] focus-visible:ring-offset-2"
+            className="spatial-cta-primary inline-flex items-center justify-center h-10 px-6 rounded-xl text-sm font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             {t.submitReview}
           </button>
@@ -245,7 +243,7 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
             <span
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#01875F]"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300"
             >
               <Check className="w-4 h-4" aria-hidden="true" />
               <span>{t.reviewSubmittedToast}</span>
@@ -254,12 +252,12 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
         </div>
       </form>
 
-      {/* Submitted Reviews List */}
-      <div className="space-y-6">
+      {/* Submitted Reviews */}
+      <div className="space-y-4">
         {reviews.length === 0 ? (
-          <p className="text-sm text-[#5F6368]">{t.noReviewsYet}</p>
+          <p className="text-sm text-[#64748B]">{t.noReviewsYet}</p>
         ) : (
-          <ul className="divide-y divide-[#E8EAED]">
+          <ul className="divide-y divide-white/[0.08]">
             {reviews.map((review) => {
               const formattedDate = (() => {
                 try {
@@ -270,15 +268,15 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
               })();
 
               return (
-                <li key={review.id} className="py-5 first:pt-0 space-y-2.5">
+                <li key={review.id} className="py-4 first:pt-0 space-y-2">
                   <div className="flex items-center gap-3">
                     <div
                       aria-hidden="true"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F5E9] text-xs font-semibold text-[#01875F]"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#7C3AED]/30 bg-[#4F46E5]/20 text-xs font-semibold text-[#C7D2FE]"
                     >
                       {getInitials(review.authorName)}
                     </div>
-                    <span className="text-sm font-medium text-[#202124]">
+                    <span className="text-sm font-medium text-[#F8FAFC]">
                       {review.authorName}
                     </span>
                   </div>
@@ -293,21 +291,21 @@ export const RatingsAndReviewsSection: React.FC<RatingsAndReviewsSectionProps> =
                           key={star}
                           className={`w-3.5 h-3.5 ${
                             star <= review.rating
-                              ? 'fill-[#01875F] text-[#01875F]'
-                              : 'fill-[#E8EAED] text-[#E8EAED]'
+                              ? 'fill-[#818CF8] text-[#818CF8]'
+                              : 'fill-white/10 text-white/15'
                           }`}
                         />
                       ))}
                     </div>
                     {formattedDate && (
-                      <span className="text-xs text-[#5F6368] tabular-nums">
+                      <span className="text-xs text-[#64748B] tabular-nums">
                         {formattedDate}
                       </span>
                     )}
                   </div>
 
                   {review.comment && (
-                    <p className="text-sm text-[#5F6368] leading-relaxed">
+                    <p className="text-sm text-[#CBD5E1] leading-relaxed">
                       {review.comment}
                     </p>
                   )}

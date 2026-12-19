@@ -35,13 +35,12 @@ interface AppInstallModalProps {
 const OS_TABS: Array<{
   id: ClientOS;
   label: string;
-  badge: string;
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'windows', label: 'Windows', badge: '10 / 11', Icon: Monitor },
-  { id: 'macos', label: 'macOS', badge: 'Apple Silicon / Intel', Icon: Laptop },
-  { id: 'android', label: 'Android', badge: 'Chrome / APK', Icon: Smartphone },
-  { id: 'ios', label: 'iOS', badge: 'Safari', Icon: TabletSmartphone },
+  { id: 'windows', label: 'Windows', Icon: Monitor },
+  { id: 'macos', label: 'macOS', Icon: Laptop },
+  { id: 'android', label: 'Android', Icon: Smartphone },
+  { id: 'ios', label: 'iOS', Icon: TabletSmartphone },
 ];
 
 export const AppInstallModal: React.FC<AppInstallModalProps> = ({
@@ -153,25 +152,24 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#030305]/80 backdrop-blur-xl p-3 sm:p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#E8EAED] bg-white shadow-2xl overflow-hidden my-auto">
-        {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[#E8EAED] flex items-center justify-between gap-3 bg-[#F8F9FA]">
+      <div className="modal-enter w-full max-w-lg rounded-[26px] border border-white/[0.14] bg-[rgba(13,14,22,0.95)] shadow-[0_32px_90px_rgba(0,0,0,0.88)] overflow-hidden my-auto">
+        <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="/pwa-192x192.png"
               alt="Waney & Co Store"
-              className="w-10 h-10 rounded-xl object-cover border border-[#E8EAED] shrink-0"
+              className="w-10 h-10 rounded-xl object-cover border border-white/[0.12] shrink-0"
             />
             <div className="min-w-0">
               <h2
                 id="waney-install-modal-title"
-                className="text-base font-semibold text-[#202124] truncate"
+                className="font-display text-base font-semibold text-[#F8FAFC] truncate"
               >
                 {t.installModalTitle}
               </h2>
-              <p className="text-xs text-[#5F6368] truncate">
+              <p className="text-xs text-[#94A3B8] truncate">
                 {t.installModalSubtitle}
               </p>
             </div>
@@ -181,7 +179,7 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.pwaIOSGuideClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5F6368] hover:text-[#202124] hover:bg-[#E8EAED]/70 transition-colors shrink-0"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#94A3B8] hover:text-white hover:bg-white/[0.1] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -192,11 +190,10 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
           <div
             role="tablist"
             aria-label="Platform"
-            className="grid grid-cols-4 gap-1.5 rounded-xl bg-[#F1F3F4] p-1 border border-[#E8EAED]"
+            className="grid grid-cols-4 gap-1.5 rounded-xl bg-white/[0.04] p-1 border border-white/[0.08]"
           >
             {OS_TABS.map(({ id, label, Icon }) => {
               const active = selectedOS === id;
-              const isCurrent = detectedOS === id;
               return (
                 <button
                   key={id}
@@ -206,79 +203,68 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
                   onClick={() => setSelectedOS(id)}
                   className={`relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-2 rounded-lg text-xs font-medium transition-all ${
                     active
-                      ? 'bg-white text-[#01875F] shadow-xs'
-                      : 'text-[#5F6368] hover:text-[#202124]'
+                      ? 'bg-[#4F46E5] text-white shadow-sm'
+                      : 'text-[#94A3B8] hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{label}</span>
-                  {isCurrent && (
-                    <span
-                      aria-hidden="true"
-                      className="w-1.5 h-1.5 rounded-full bg-[#01875F]"
-                    />
-                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Platform Panel Content */}
         <div className="p-5 space-y-4">
           {selectedOS === 'ios' ? (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-4 space-y-3.5">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white border border-[#DADCE0] flex items-center justify-center text-[#007AFF] shrink-0 shadow-2xs">
-                    <Share className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#202124]">
-                      1. {t.iosVisualStep1}
-                    </p>
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E8EAED] px-2.5 py-1 text-[11px] text-[#5F6368]">
-                      <Share className="w-3.5 h-3.5 text-[#007AFF]" />
-                      <span>Safari → Share</span>
-                    </div>
-                  </div>
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-3.5">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#818CF8] shrink-0">
+                  <Share className="w-4 h-4" />
                 </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white border border-[#DADCE0] flex items-center justify-center text-[#202124] shrink-0 shadow-2xs">
-                    <PlusSquare className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#202124]">
-                      2. {t.iosVisualStep2}
-                    </p>
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E8EAED] px-2.5 py-1 text-[11px] font-medium text-[#202124]">
-                      <PlusSquare className="w-3.5 h-3.5 text-[#01875F]" />
-                      <span>Add to Home Screen</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#01875F]/10 border border-[#01875F]/20 flex items-center justify-center text-[#01875F] shrink-0">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <p className="text-xs font-semibold text-[#202124] pt-1.5">
-                    3. {t.iosVisualStep3}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#F8FAFC]">
+                    1. {t.iosVisualStep1}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    Safari → Share
                   </p>
                 </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#F8FAFC] shrink-0">
+                  <PlusSquare className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#F8FAFC]">
+                    2. {t.iosVisualStep2}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    Add to Home Screen
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#4F46E5]/20 border border-[#7C3AED]/30 flex items-center justify-center text-[#C7D2FE] shrink-0">
+                  <Check className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-semibold text-[#F8FAFC] pt-1.5">
+                  3. {t.iosVisualStep3}
+                </p>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
               {isInstalled ? (
-                <div className="rounded-xl border border-[#01875F]/25 bg-[#F1F8F5] p-4 flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#01875F] shrink-0 mt-0.5" />
+                <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-4 flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-[#202124]">
+                    <p className="text-sm font-semibold text-[#F8FAFC]">
                       {t.alreadyInstalledTitle}
                     </p>
-                    <p className="text-xs text-[#5F6368] leading-relaxed">
+                    <p className="text-xs text-[#CBD5E1] leading-relaxed">
                       {t.alreadyInstalledHint}
                     </p>
                   </div>
@@ -288,7 +274,7 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
                   type="button"
                   disabled={isPrompting}
                   onClick={() => void handleInstallNow()}
-                  className="w-full h-11 rounded-xl bg-[#01875F] hover:bg-[#017553] text-sm font-semibold text-white inline-flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-60"
+                  className="spatial-cta-primary w-full h-11 rounded-xl text-sm font-semibold text-white inline-flex items-center justify-center gap-2 transition-all disabled:opacity-60"
                 >
                   <Download className="w-4 h-4" />
                   <span>{t.installNowButton}</span>
@@ -301,96 +287,69 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   download
-                  className="w-full h-10 rounded-xl border border-[#DADCE0] bg-white hover:bg-[#F8F9FA] text-xs sm:text-sm font-medium text-[#202124] inline-flex items-center justify-center gap-2 transition-colors"
+                  className="w-full h-10 rounded-xl border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.09] text-xs sm:text-sm font-medium text-[#F8FAFC] inline-flex items-center justify-center gap-2 transition-colors"
                 >
-                  <ExternalLink className="w-4 h-4 text-[#01875F]" />
+                  <ExternalLink className="w-4 h-4 text-[#818CF8]" />
                   <span>{activeDirectLabel}</span>
                 </a>
               )}
 
-              <div className="rounded-xl border border-[#E8EAED] bg-[#F8F9FA] p-3.5 space-y-1">
-                <p className="text-xs font-semibold text-[#202124]">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 space-y-1">
+                <p className="text-xs font-semibold text-[#F8FAFC]">
                   {t.browserFallbackHeading} (
                   {OS_TABS.find((o) => o.id === selectedOS)?.label})
                 </p>
-                <p className="text-xs text-[#5F6368] leading-relaxed">
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
                   {activeFallbackText}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Super Admin Direct Installer Links (.apk / .exe / .msix / .dmg) */}
           {isSuperAdmin && (
             <form
               onSubmit={handleSaveAdminLinks}
-              className="rounded-xl border border-[#DADCE0] bg-[#F8F9FA] p-3.5 space-y-2.5"
+              className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-3.5 space-y-2.5"
             >
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#01875F]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#A5B4FC]">
                 <ShieldCheck className="w-4 h-4" />
                 <span>{t.adminDirectLinksHeading}</span>
               </div>
 
               <div className="space-y-2">
-                <div>
-                  <label
-                    htmlFor="admin-android-apk-url"
-                    className="block text-[11px] font-medium text-[#5F6368] mb-1"
-                  >
-                    Android (.apk)
-                  </label>
-                  <input
-                    id="admin-android-apk-url"
-                    type="url"
-                    value={androidDraft}
-                    onChange={(e) => setAndroidDraft(e.target.value)}
-                    placeholder="https://.../waney-co-store.apk"
-                    className="w-full h-9 rounded-lg border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="admin-windows-exe-url"
-                    className="block text-[11px] font-medium text-[#5F6368] mb-1"
-                  >
-                    Windows (.exe / .msix)
-                  </label>
-                  <input
-                    id="admin-windows-exe-url"
-                    type="url"
-                    value={windowsDraft}
-                    onChange={(e) => setWindowsDraft(e.target.value)}
-                    placeholder="https://.../waney-co-store-setup.exe"
-                    className="w-full h-9 rounded-lg border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="admin-macos-dmg-url"
-                    className="block text-[11px] font-medium text-[#5F6368] mb-1"
-                  >
-                    macOS (.dmg / .pkg)
-                  </label>
-                  <input
-                    id="admin-macos-dmg-url"
-                    type="url"
-                    value={macosDraft}
-                    onChange={(e) => setMacosDraft(e.target.value)}
-                    placeholder="https://.../waney-co-store.dmg"
-                    className="w-full h-9 rounded-lg border border-[#DADCE0] bg-white px-3 text-xs text-[#202124] focus:outline-none focus:border-[#01875F]"
-                  />
-                </div>
+                <input
+                  id="admin-android-apk-url"
+                  type="url"
+                  value={androidDraft}
+                  onChange={(e) => setAndroidDraft(e.target.value)}
+                  placeholder="Android APK URL (https://.../app.apk)"
+                  className="w-full h-9 rounded-lg border border-white/[0.12] bg-[#0B0C12] px-3 text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]"
+                />
+                <input
+                  id="admin-windows-exe-url"
+                  type="url"
+                  value={windowsDraft}
+                  onChange={(e) => setWindowsDraft(e.target.value)}
+                  placeholder="Windows EXE/MSIX URL"
+                  className="w-full h-9 rounded-lg border border-white/[0.12] bg-[#0B0C12] px-3 text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]"
+                />
+                <input
+                  id="admin-macos-dmg-url"
+                  type="url"
+                  value={macosDraft}
+                  onChange={(e) => setMacosDraft(e.target.value)}
+                  placeholder="macOS DMG/PKG URL"
+                  className="w-full h-9 rounded-lg border border-white/[0.12] bg-[#0B0C12] px-3 text-xs text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]"
+                />
               </div>
 
               {linksError && (
-                <p role="alert" className="text-[11px] font-medium text-red-600">
+                <p role="alert" className="text-[11px] font-medium text-rose-400">
                   {linksError}
                 </p>
               )}
               {linksMessage && (
-                <p className="text-[11px] font-medium text-[#01875F]">
+                <p className="text-[11px] font-medium text-emerald-300">
                   {linksMessage}
                 </p>
               )}
@@ -399,7 +358,7 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSavingLinks}
-                  className="h-8 px-3.5 rounded-lg bg-[#202124] hover:bg-black text-xs font-medium text-white transition-colors disabled:opacity-60"
+                  className="h-8 px-3.5 rounded-lg bg-[#4F46E5] hover:bg-[#5B52F2] text-xs font-medium text-white transition-colors disabled:opacity-60"
                 >
                   {isSavingLinks ? '...' : t.adminDirectLinksSave}
                 </button>
