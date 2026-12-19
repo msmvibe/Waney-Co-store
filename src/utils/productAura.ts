@@ -50,20 +50,20 @@ export function getShortCategoryLabel(category: ProductCategory): string {
  * Curated fallback aura colors tailored to signature Waney & Co products & categories.
  */
 const CATEGORY_AURA_DEFAULTS: Record<ProductCategory, string> = {
-  'Telegram Bots': '#38BDF8', // Electric Sky Cyan
-  Websites: '#6366F1', // Electric Cobalt Indigo
-  'Mobile Apps': '#7C3AED', // Vibrant Violet
-  'PC Apps': '#4F46E5', // Deep Cobalt
-  Games: '#10B981', // Neon Emerald
+  'Telegram Bots': '#C25934', // Terracotta Copper
+  Websites: '#1B3B2B', // Botanical Forest
+  'Mobile Apps': '#8C6239', // Warm Saddle Brown
+  'PC Apps': '#4A5D4E', // Muted Sage
+  Games: '#9E472A', // Deep Clay
 };
 
 export function getFallbackAuraColor(product: StoreProduct | null | undefined): string {
-  if (!product) return '#4F46E5';
+  if (!product) return '#C25934';
   const titleLower = product.title.toLowerCase();
-  if (titleLower.includes('voxify')) return '#C026D3'; // Vibrant violet/magenta
-  if (titleLower.includes('testshub') || titleLower.includes('tests hub')) return '#06B6D4'; // Electric cyan
-  if (titleLower.includes('block build') || titleLower.includes('blockbuild')) return '#10B981'; // Neon emerald
-  return CATEGORY_AURA_DEFAULTS[product.category] ?? '#4F46E5';
+  if (titleLower.includes('voxify')) return '#1B3B2B';
+  if (titleLower.includes('testshub') || titleLower.includes('tests hub')) return '#4A5D4E';
+  if (titleLower.includes('block build') || titleLower.includes('blockbuild')) return '#C25934';
+  return CATEGORY_AURA_DEFAULTS[product.category] ?? '#C25934';
 }
 
 const extractedColorCache = new Map<string, string>();
@@ -214,11 +214,11 @@ export function extractDominantAuraColor(
         weightedG / totalWeight,
         weightedB / totalWeight
       );
-      // Normalize saturation & lightness so ambient spotlight looks luminous on #050507
+      // Normalize saturation & lightness so accent stays muted and organic on #F4F1EA
       const [nr, ng, nb] = hslToRgb(
         h,
-        Math.min(0.88, Math.max(0.62, s)),
-        0.56
+        Math.min(0.45, Math.max(0.22, s)),
+        0.44
       );
       const hex = rgbToHex(nr, ng, nb);
       extractedColorCache.set(src, hex);
@@ -241,12 +241,12 @@ export function extractDominantAuraColor(
 
 export function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(79, 70, 229, ${alpha})`;
+  if (clean.length !== 6) return `rgba(28, 25, 23, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-    return `rgba(79, 70, 229, ${alpha})`;
+    return `rgba(28, 25, 23, ${alpha})`;
   }
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

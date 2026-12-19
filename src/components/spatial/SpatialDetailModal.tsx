@@ -24,9 +24,7 @@ import {
   getSmartAppDownloadUrl,
 } from '../../services/productStore';
 import {
-  getFallbackAuraColor,
   getProductCtaLabel,
-  hexToRgba,
 } from '../../utils/productAura';
 import { AppIcon } from '../AppIcon';
 import { RatingsAndReviewsSection } from '../RatingsAndReviewsSection';
@@ -121,7 +119,6 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
   return (
     <AnimatePresence>
       {product && (() => {
-        const auraColor = getFallbackAuraColor(product);
         const ctaLabel = getProductCtaLabel(product.category);
         const isOfficial = product.source !== 'community';
         const smartDownloadUrl = getSmartAppDownloadUrl(product.id);
@@ -140,7 +137,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="spatial-detail-title"
-            className="fixed inset-0 z-[65] flex items-start sm:items-center justify-center overflow-y-auto bg-[#030305]/80 p-3 sm:p-6 backdrop-blur-xl"
+            className="fixed inset-0 z-[65] flex items-start sm:items-center justify-center overflow-y-auto bg-[#1C1917]/40 p-3 sm:p-6"
           >
             <motion.div
               key={`spatial-detail-panel-${product.id}`}
@@ -150,34 +147,17 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
               transition={{ type: 'spring', stiffness: 280, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
               data-lenis-prevent
-              className="relative my-auto w-full max-w-4xl max-h-[92vh] overflow-y-auto no-scrollbar rounded-[30px] border bg-[linear-gradient(160deg,rgba(18,19,28,0.92)_0%,rgba(9,10,15,0.96)_100%)] shadow-[0_40px_120px_rgba(0,0,0,0.85)]"
+              className="relative my-auto w-full max-w-4xl max-h-[92vh] overflow-y-auto no-scrollbar rounded-[30px] border border-[#E2DDD2] bg-[#FBF9F5]"
               style={{
-                borderColor: hexToRgba(auraColor, 0.35),
-                boxShadow: `0 40px 110px -18px rgba(0,0,0,0.92), 0 0 80px -24px ${hexToRgba(
-                  auraColor,
-                  0.45
-                )}, inset 0 1px 0 rgba(255,255,255,0.18)`,
+                boxShadow: '0 24px 60px -16px rgba(28, 25, 23, 0.2)',
               }}
             >
-              {/* Top Ambient Radial Wash */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[520px] -translate-x-1/2 rounded-full opacity-55"
-                style={{
-                  background: `radial-gradient(circle, ${hexToRgba(
-                    auraColor,
-                    0.35
-                  )} 0%, transparent 70%)`,
-                  filter: 'blur(42px)',
-                }}
-              />
-
               {/* Close Button */}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="sticky top-4 float-right mr-4 mt-4 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.14] bg-[#0B0C12]/80 text-[#CBD5E1] backdrop-blur-xl transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                className="sticky top-4 float-right mr-4 mt-4 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#F4F1EA] text-[#78716C] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2] hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -186,31 +166,19 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                 {/* Modal Hero Row: Icon + Title + CTA */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pr-8">
                   <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
-                    <div
-                      className="rounded-[24px] p-1 shrink-0"
-                      style={{
-                        background: `linear-gradient(145deg, rgba(255,255,255,0.22), ${hexToRgba(
-                          auraColor,
-                          0.32
-                        )})`,
-                        boxShadow: `0 16px 38px -12px ${hexToRgba(
-                          auraColor,
-                          0.55
-                        )}`,
-                      }}
-                    >
+                    <div className="rounded-[24px] border border-[#E2DDD2] bg-[#F4F1EA] p-1 shrink-0">
                       <AppIcon
                         src={product.iconUrl}
                         alt={product.title}
                         category={product.category}
-                        className="h-20 w-20 sm:h-24 sm:w-24 rounded-[20px] border-0 bg-[#12131A] shadow-none"
+                        className="h-20 w-20 sm:h-24 sm:w-24 rounded-[20px] border-0 bg-[#FBF9F5] shadow-none"
                       />
                     </div>
 
                     <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#78716C]">
                         <span>{product.category}</span>
-                        <span aria-hidden="true" className="text-white/25">
+                        <span aria-hidden="true" className="text-[#D3CBBD]">
                           ·
                         </span>
                         <button
@@ -219,11 +187,14 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                             onClose();
                             onDeveloperClick(isOfficial ? 'official' : 'community');
                           }}
-                          className="inline-flex items-center gap-1 text-[#E2E8F0] hover:text-white transition-colors"
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-85 ${
+                            isOfficial
+                              ? 'border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934]'
+                              : 'border-[#E2DDD2] bg-[#EFEBE2] text-[#78716C]'
+                          }`}
                         >
                           <BadgeCheck
                             className="h-3.5 w-3.5 shrink-0"
-                            style={{ color: isOfficial ? '#818CF8' : '#34D399' }}
                             aria-hidden="true"
                           />
                           <span>
@@ -235,13 +206,13 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
 
                       <h1
                         id="spatial-detail-title"
-                        className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-[#F8FAFC] leading-tight"
+                        className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-[#1C1917] leading-tight"
                       >
                         {product.title}
                       </h1>
 
                       {product.platform && (
-                        <p className="text-xs text-[#94A3B8]">
+                        <p className="text-xs text-[#78716C]">
                           {product.platform}
                         </p>
                       )}
@@ -256,7 +227,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => onTrackAction(product.id)}
-                    className="spatial-cta-primary inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-8 text-sm font-semibold text-white transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                    className="spatial-cta-primary inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-8 text-sm font-semibold text-[#FBF9F5] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/40"
                   >
                     <span>{ctaLabel}</span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -265,9 +236,9 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.04] px-5 text-sm font-medium text-[#E2E8F0] transition-colors hover:bg-white/[0.09] hover:text-white"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-[#E2DDD2] bg-[#F4F1EA] px-5 text-sm font-medium text-[#1C1917] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2]"
                   >
-                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    <Share2 className="h-4 w-4 text-[#1B3B2B]" aria-hidden="true" />
                     <span>{t.shareButton}</span>
                   </button>
 
@@ -275,7 +246,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                     <span
                       role="status"
                       aria-live="polite"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8CFC5] bg-[#F5EBE6] px-3 py-2 text-xs font-medium text-[#C25934]"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.linkCopied}</span>
@@ -291,7 +262,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => onTrackAction(product.id)}
-                          className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#CBD5E1] transition-colors hover:border-white/25 hover:text-white"
+                          className="rounded-lg border border-[#E2DDD2] bg-[#F4F1EA] px-2.5 py-1.5 text-[11px] font-medium text-[#1C1917] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2]"
                         >
                           {badge.label}
                         </a>
@@ -303,7 +274,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                 {/* 3D Depth Screenshot Gallery */}
                 {galleryImages.length > 0 && (
                   <section aria-label={t.screenshotsHeading} className="space-y-4">
-                    <div className="perspective-stage relative flex h-[220px] sm:h-[320px] w-full items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-[#07080C]/80">
+                    <div className="perspective-stage relative flex h-[220px] sm:h-[320px] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#E2DDD2] bg-[#F4F1EA]">
                       {galleryImages.map((imgUrl, idx) => {
                         let offset = idx - safeShotIdx;
                         if (galleryImages.length > 2) {
@@ -347,7 +318,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                               zIndex: isCenter ? 20 : 10,
                               transformStyle: 'preserve-3d',
                             }}
-                            className="group absolute aspect-[16/10] h-[82%] max-w-[82%] overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0E1018] shadow-[0_24px_60px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                            className="group absolute aspect-[16/10] h-[82%] max-w-[82%] overflow-hidden rounded-2xl border border-[#E2DDD2] bg-[#FBF9F5] shadow-[0_14px_34px_-12px_rgba(28,25,23,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
                           >
                             {!isBroken ? (
                               <>
@@ -364,13 +335,13 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                                   className="h-full w-full object-cover"
                                 />
                                 {isCenter && (
-                                  <span className="pointer-events-none absolute bottom-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                  <span className="pointer-events-none absolute bottom-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-[#1C1917] opacity-0 transition-opacity group-hover:opacity-100 shadow-sm">
                                     <Maximize2 className="h-3.5 w-3.5" />
                                   </span>
                                 )}
                               </>
                             ) : (
-                              <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-[#94A3B8]">
+                              <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-[#78716C]">
                                 <AppIcon
                                   src={product.iconUrl}
                                   alt={product.title}
@@ -398,7 +369,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                               )
                             }
                             aria-label="Previous screenshot"
-                            className="absolute left-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white backdrop-blur-lg transition-colors hover:bg-black/80"
+                            className="absolute left-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-[#1C1917] shadow-sm transition-colors hover:bg-[#EFEBE2]"
                           >
                             <ChevronLeft className="h-4 w-4" />
                           </button>
@@ -410,7 +381,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                               )
                             }
                             aria-label="Next screenshot"
-                            className="absolute right-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white backdrop-blur-lg transition-colors hover:bg-black/80"
+                            className="absolute right-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-[#1C1917] shadow-sm transition-colors hover:bg-[#EFEBE2]"
                           >
                             <ChevronRight className="h-4 w-4" />
                           </button>
@@ -428,8 +399,8 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                             onClick={() => setActiveShotIndex(idx)}
                             className={`h-1.5 rounded-full transition-all ${
                               idx === safeShotIdx
-                                ? 'w-7 bg-[#7C3AED]'
-                                : 'w-1.5 bg-white/25 hover:bg-white/50'
+                                ? 'w-7 bg-[#C25934]'
+                                : 'w-1.5 bg-[#D3CBBD] hover:bg-[#A8A095]'
                             }`}
                           />
                         ))}
@@ -440,11 +411,11 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
 
                 {/* Full Description, Key Features & Requirements */}
                 {product.description && (
-                  <section className="space-y-4 border-t border-white/[0.08] pt-6">
-                    <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+                  <section className="space-y-4 border-t border-[#E2DDD2] pt-6">
+                    <h2 className="font-display text-lg font-semibold text-[#1C1917]">
                       {t.aboutApp}
                     </h2>
-                    <p className="text-[15px] leading-relaxed text-[#CBD5E1] whitespace-pre-line">
+                    <p className="text-[15px] leading-relaxed text-[#78716C] whitespace-pre-line">
                       {product.description}
                     </p>
                   </section>
@@ -452,17 +423,17 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
 
                 {product.features && product.features.length > 0 && (
                   <section className="space-y-3">
-                    <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                    <h3 className="text-sm font-semibold text-[#1C1917]">
                       {t.keyFeatures}
                     </h3>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {product.features.map((feat, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 text-sm text-[#CBD5E1]"
+                          className="flex items-start gap-2.5 text-sm text-[#78716C]"
                         >
                           <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-[#818CF8]"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#1B3B2B]"
                             aria-hidden="true"
                           />
                           <span>{feat}</span>
@@ -473,10 +444,10 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                 )}
 
                 {product.requirements && (
-                  <div className="flex items-start gap-3 border-t border-white/[0.08] pt-5 text-xs text-[#94A3B8]">
-                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-[#818CF8]" />
+                  <div className="flex items-start gap-3 border-t border-[#E2DDD2] pt-5 text-xs text-[#78716C]">
+                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-[#1B3B2B]" />
                     <div>
-                      <span className="block font-medium text-[#E2E8F0]">
+                      <span className="block font-medium text-[#1C1917]">
                         {t.systemRequirements}
                       </span>
                       <span className="mt-0.5 block">{product.requirements}</span>
@@ -484,7 +455,7 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                   </div>
                 )}
 
-                {/* Reviews Section (Obsidian Styled) */}
+                {/* Reviews Section */}
                 <RatingsAndReviewsSection
                   productId={product.id}
                   reviews={reviews}
@@ -502,13 +473,13 @@ export const SpatialDetailModal: React.FC<SpatialDetailModalProps> = ({
                   e.stopPropagation();
                   setLightboxOpen(false);
                 }}
-                className="fixed inset-0 z-[80] flex items-center justify-center bg-black/92 p-4 backdrop-blur-2xl"
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-[#1C1917]/88 p-4"
               >
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(false)}
                   aria-label="Close fullscreen preview"
-                  className="absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
+                  className="absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#FBF9F5]/25 bg-[#FBF9F5]/10 text-[#FBF9F5] hover:bg-[#FBF9F5]/20"
                 >
                   <X className="h-5 w-5" />
                 </button>

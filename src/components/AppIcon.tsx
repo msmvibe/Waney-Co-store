@@ -29,7 +29,7 @@ export const AppIcon: React.FC<AppIconProps> = ({
   if (!src || hasError) {
     return (
       <div
-        className={`${className} shrink-0 flex items-center justify-center bg-[#141622] border border-white/[0.1] text-[#818CF8]`}
+        className={`${className} shrink-0 flex items-center justify-center bg-[#EFEBE2] border border-[#E2DDD2] text-[#78716C]`}
         aria-label={alt}
       >
         <FallbackIcon className="w-1/2 h-1/2" />
@@ -39,7 +39,7 @@ export const AppIcon: React.FC<AppIconProps> = ({
 
   return (
     <div
-      className={`${className} shrink-0 overflow-hidden bg-[#12131A] border border-white/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.45)]`}
+      className={`${className} shrink-0 overflow-hidden bg-[#FBF9F5] border border-[#E2DDD2] shadow-[0_6px_16px_-8px_rgba(28,25,23,0.12)]`}
     >
       <img
         src={src}

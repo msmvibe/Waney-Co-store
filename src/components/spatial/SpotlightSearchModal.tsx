@@ -101,7 +101,7 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Spotlight search"
-          className="fixed inset-0 z-[75] flex items-start justify-center bg-[#030305]/75 px-3 pt-16 sm:pt-24 backdrop-blur-xl"
+          className="fixed inset-0 z-[75] flex items-start justify-center bg-[#1C1917]/35 px-3 pt-16 sm:pt-24"
         >
           <motion.div
             key="spotlight-card"
@@ -111,25 +111,25 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
             data-lenis-prevent
-            className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-white/[0.14] bg-[rgba(13,14,22,0.92)] shadow-[0_32px_90px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+            className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-[#E2DDD2] bg-[#FBF9F5] shadow-[0_20px_50px_-14px_rgba(28,25,23,0.18)]"
           >
             {/* Search Input Header */}
-            <div className="flex items-center gap-3 border-b border-white/[0.08] px-4 sm:px-5 h-16">
-              <Search className="h-5 w-5 shrink-0 text-[#818CF8]" aria-hidden="true" />
+            <div className="flex items-center gap-3 border-b border-[#E2DDD2] px-4 sm:px-5 h-16">
+              <Search className="h-5 w-5 shrink-0 text-[#78716C]" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search bots, websites, apps, games..."
-                className="flex-1 bg-transparent text-base text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none"
+                className="flex-1 bg-transparent text-base text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="rounded-lg p-1.5 text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
+                  className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#EFEBE2] hover:text-[#1C1917]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -137,14 +137,14 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="hidden sm:inline-flex rounded-lg border border-white/[0.12] px-2 py-1 font-mono-tabular text-[11px] text-[#94A3B8] hover:text-white"
+                className="hidden sm:inline-flex rounded-lg border border-[#E2DDD2] bg-[#F4F1EA] px-2 py-1 font-mono-tabular text-[11px] text-[#78716C] hover:text-[#1C1917] hover:border-[#D3CBBD]"
               >
                 ESC
               </button>
             </div>
 
             {/* Category Quick Filter Strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-white/[0.06] px-4 py-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-[#E2DDD2] px-4 py-2.5 bg-[#F4F1EA]/50">
               {SPATIAL_CATEGORY_FILTERS.map((item) => {
                 const active = filter === item.id;
                 return (
@@ -152,10 +152,10 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setFilter(item.id)}
-                    className={`h-7 rounded-full px-3 text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`h-7 rounded-full px-3 text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors border ${
                       active
-                        ? 'bg-[#4F46E5] text-white'
-                        : 'bg-white/[0.04] text-[#94A3B8] hover:bg-white/[0.08] hover:text-white'
+                        ? 'border-[#C25934] bg-[#C25934] text-[#FBF9F5]'
+                        : 'border-[#E2DDD2] bg-[#FBF9F5] text-[#78716C] hover:text-[#1C1917] hover:border-[#D3CBBD]'
                     }`}
                   >
                     {item.label}
@@ -167,7 +167,7 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
             {/* Results List */}
             <div className="max-h-[55vh] overflow-y-auto p-2.5 space-y-1">
               {filtered.length === 0 ? (
-                <div className="px-4 py-12 text-center text-sm text-[#64748B]">
+                <div className="px-4 py-12 text-center text-sm text-[#78716C]">
                   No matching apps found.
                 </div>
               ) : (
@@ -194,8 +194,8 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
                       }}
                       className={`flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-white/[0.08] text-white'
-                          : 'text-[#CBD5E1] hover:bg-white/[0.05]'
+                          ? 'bg-[#EFEBE2] text-[#1C1917]'
+                          : 'text-[#1C1917] hover:bg-[#F4F1EA]'
                       }`}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -203,22 +203,23 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
                           src={product.iconUrl}
                           alt={product.title}
                           category={product.category}
-                          className="h-11 w-11 rounded-xl border-0 bg-[#12131A] shadow-none shrink-0"
+                          className="h-11 w-11 rounded-xl border-0 bg-[#FBF9F5] shadow-none shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="font-display text-sm font-semibold text-[#F8FAFC] truncate">
+                          <p className="font-display text-sm font-semibold text-[#1C1917] truncate">
                             {product.title}
                           </p>
-                          <p className="flex items-center gap-1.5 text-[11px] text-[#94A3B8] truncate">
+                          <p className="flex items-center gap-1.5 text-[11px] text-[#78716C] truncate">
                             <span>{product.category}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1">
-                              <BadgeCheck
-                                className="h-3 w-3 shrink-0"
-                                style={{
-                                  color: isOfficial ? '#818CF8' : '#34D399',
-                                }}
-                              />
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                isOfficial
+                                  ? 'border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934]'
+                                  : 'border-[#E2DDD2] bg-[#EFEBE2] text-[#78716C]'
+                              }`}
+                            >
+                              <BadgeCheck className="h-3 w-3 shrink-0" />
                               <span>
                                 {isOfficial ? 'Waney & Co' : 'Community Dev'}
                               </span>
@@ -235,7 +236,7 @@ export const SpotlightSearchModal: React.FC<SpotlightSearchModalProps> = ({
                           e.stopPropagation();
                           onTrackAction(product.id);
                         }}
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#4F46E5]/20 px-3 text-xs font-semibold text-[#C7D2FE] transition-colors hover:bg-[#4F46E5] hover:text-white"
+                        className="spatial-cta-primary inline-flex h-8 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold text-[#FBF9F5] transition-colors"
                       >
                         <span>{ctaLabel}</span>
                         <ArrowUpRight className="h-3 w-3" />

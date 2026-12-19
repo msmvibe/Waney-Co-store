@@ -79,15 +79,10 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
     setSheenPos((prev) => ({ ...prev, visible: false }));
   };
 
-  const activeBorderColor = isActive
-    ? hexToRgba(auraColor, 0.55)
-    : 'rgba(255, 255, 255, 0.12)';
+  const activeBorderColor = isActive ? '#D3CBBD' : '#E2DDD2';
   const activeShadow = isActive
-    ? `0 32px 84px -20px rgba(0, 0, 0, 0.9), 0 0 60px -16px ${hexToRgba(
-        auraColor,
-        0.48
-      )}, inset 0 1px 0 rgba(255, 255, 255, 0.24)`
-    : 'inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 52px -18px rgba(0, 0, 0, 0.78)';
+    ? '0 14px 36px -10px rgba(28, 25, 23, 0.12)'
+    : '0 10px 30px -10px rgba(28, 25, 23, 0.08)';
 
   return (
     <motion.div
@@ -112,7 +107,7 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
         }
       }}
       aria-label={`${product.title} — ${product.category}`}
-      className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[28px] border bg-[linear-gradient(155deg,rgba(24,25,36,0.78)_0%,rgba(11,12,18,0.82)_60%,rgba(7,8,12,0.9)_100%)] p-5 sm:p-6 backdrop-blur-2xl transition-[border-color,box-shadow] duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+      className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[28px] border bg-[#FBF9F5] hover:border-[#D3CBBD] p-5 sm:p-6 transition-[border-color,box-shadow] duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
     >
       {/* Subtle Top Product Preview Horizon Wash */}
       {previewSrc && !previewBroken && (
@@ -123,69 +118,42 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
             aria-hidden="true"
             referrerPolicy="no-referrer"
             onError={() => setPreviewBroken(true)}
-            className="h-full w-full object-cover opacity-[0.26] scale-105 transition-transform duration-700 group-hover:scale-110"
+            className="h-full w-full object-cover opacity-[0.14] scale-105 transition-transform duration-700 group-hover:scale-110"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(12,13,20,0.22) 0%, rgba(12,13,20,0.88) 78%, rgba(11,12,18,1) 100%)',
+                'linear-gradient(180deg, rgba(251,249,245,0.22) 0%, rgba(251,249,245,0.88) 78%, #FBF9F5 100%)',
             }}
           />
         </div>
       )}
 
-      {/* Dynamic Ambient Internal Corner Rim */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-20 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full opacity-55 transition-opacity duration-500"
-        style={{
-          background: `radial-gradient(circle, ${hexToRgba(auraColor, 0.34)} 0%, rgba(0,0,0,0) 70%)`,
-          filter: 'blur(26px)',
-        }}
-      />
-
-      {/* Interactive Specular Glass Light Sheen Following Mouse */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[28px] transition-opacity duration-300"
-        style={{
-          opacity: isActive && sheenPos.visible ? 1 : 0,
-          background: `radial-gradient(320px circle at ${sheenPos.x}% ${sheenPos.y}%, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 40%, rgba(255,255,255,0) 70%)`,
-        }}
-      />
-
-      {/* Top Glass Content: Icon + Reflection */}
+      {/* Top Content: Icon + Reflection */}
       <div className="relative z-10 flex flex-col items-center pt-5 sm:pt-7">
         <div className="relative flex flex-col items-center">
           <div
-            className="relative rounded-[26px] p-1 transition-transform duration-300 group-hover:scale-[1.03]"
-            style={{
-              background: `linear-gradient(145deg, rgba(255,255,255,0.24), ${hexToRgba(
-                auraColor,
-                0.28
-              )})`,
-              boxShadow: `0 18px 42px -12px ${hexToRgba(auraColor, 0.6)}`,
-            }}
+            className="relative rounded-[26px] border border-[#E2DDD2] bg-[#F4F1EA] p-1 transition-transform duration-300 group-hover:scale-[1.03] shadow-[0_8px_20px_-10px_rgba(28,25,23,0.12)]"
           >
             <AppIcon
               src={product.iconUrl}
               alt={product.title}
               category={product.category}
-              className="h-24 w-24 sm:h-28 sm:w-28 rounded-[22px] border-0 bg-[#12131A] shadow-none"
+              className="h-24 w-24 sm:h-28 sm:w-28 rounded-[22px] border-0 bg-[#FBF9F5] shadow-none"
             />
           </div>
 
-          {/* Subtle Mirror Reflection Below Icon */}
+          {/* Subtle Reflection Below Icon */}
           <div
             aria-hidden="true"
-            className="icon-reflection-mask pointer-events-none mt-1 h-9 w-24 sm:w-28 overflow-hidden rounded-[22px] -scale-y-100 opacity-50 blur-[1px]"
+            className="icon-reflection-mask pointer-events-none mt-1 h-9 w-24 sm:w-28 overflow-hidden rounded-[22px] -scale-y-100 opacity-20"
           >
             <AppIcon
               src={product.iconUrl}
               alt=""
               category={product.category}
-              className="h-24 w-24 sm:h-28 sm:w-28 rounded-[22px] border-0 bg-[#12131A] shadow-none"
+              className="h-24 w-24 sm:h-28 sm:w-28 rounded-[22px] border-0 bg-[#FBF9F5] shadow-none"
             />
           </div>
         </div>
@@ -194,23 +162,25 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
       {/* Bottom Clean Metadata + Honest CTA */}
       <div className="relative z-10 mt-auto flex flex-col items-center gap-4 text-center">
         <div className="w-full space-y-1.5">
-          {/* Clean unboxed category + verified micro-tag */}
-          <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
+          {/* Category + Verified badge */}
+          <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#78716C]">
             <span className="truncate">{product.category}</span>
-            <span aria-hidden="true" className="text-white/25">
+            <span aria-hidden="true" className="text-[#D3CBBD]">
               ·
             </span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[#E2E8F0]">
-              <BadgeCheck
-                className="h-3 w-3 shrink-0"
-                style={{ color: isOfficial ? '#818CF8' : '#34D399' }}
-                aria-hidden="true"
-              />
+            <span
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                isOfficial
+                  ? 'border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934]'
+                  : 'border-[#E2DDD2] bg-[#EFEBE2] text-[#78716C]'
+              }`}
+            >
+              <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>{isOfficial ? 'Waney & Co' : 'Community Dev'}</span>
             </span>
           </div>
 
-          <h2 className="font-display text-xl sm:text-[26px] font-semibold tracking-tight text-[#F8FAFC] leading-tight line-clamp-2 px-1">
+          <h2 className="font-display text-xl sm:text-[26px] font-semibold tracking-tight text-[#1C1917] leading-tight line-clamp-2 px-1">
             {product.title}
           </h2>
         </div>
@@ -225,10 +195,10 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
               e.stopPropagation();
               onTrackAction(product.id);
             }}
-            className="spatial-cta-primary inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-6 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="spatial-cta-primary inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-6 text-sm font-semibold text-[#FBF9F5] transition-colors active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/40"
           >
             <span>{ctaLabel}</span>
-            <ArrowUpRight className="h-4 w-4 opacity-90" aria-hidden="true" />
+            <ArrowUpRight className="h-4 w-4 opacity-95" aria-hidden="true" />
           </a>
 
           <button
@@ -238,7 +208,7 @@ const ActiveTiltCard: React.FC<ActiveTiltCardProps> = ({
               onOpenDetail();
             }}
             aria-label={`Inspect ${product.title}`}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.04] text-[#CBD5E1] transition-colors hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#E2DDD2] bg-[#F4F1EA] text-[#78716C] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2] hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
           >
             <Layers className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -371,10 +341,10 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
     return (
       <div className="mx-auto flex min-h-[420px] max-w-lg flex-col items-center justify-center px-6 text-center">
         <div className="glass-obsidian-card w-full rounded-[28px] p-8 sm:p-10 space-y-4">
-          <p className="font-display text-xl font-semibold text-[#F8FAFC]">
+          <p className="font-display text-xl font-semibold text-[#1C1917]">
             No apps in this realm yet
           </p>
-          <p className="text-sm text-[#94A3B8] leading-relaxed">
+          <p className="text-sm text-[#78716C] leading-relaxed">
             Try switching to another category to explore available apps.
           </p>
           {onResetFilter && (
@@ -382,7 +352,7 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
               <button
                 type="button"
                 onClick={onResetFilter}
-                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-white transition-all hover:opacity-95"
+                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-[#FBF9F5] transition-colors"
               >
                 Show All
               </button>
@@ -503,7 +473,7 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
             type="button"
             onClick={() => step(-1)}
             aria-label="Previous product"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-[#CBD5E1] backdrop-blur-xl transition-all hover:border-white/25 hover:bg-white/[0.1] hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-[#1C1917] shadow-[0_6px_16px_-8px_rgba(28,25,23,0.12)] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -525,8 +495,8 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
                   onClick={() => setActiveIndex(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 ${
                     selected
-                      ? 'w-8 bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] shadow-[0_0_12px_rgba(124,58,237,0.65)]'
-                      : 'w-1.5 bg-white/25 hover:bg-white/50'
+                      ? 'w-8 bg-[#C25934]'
+                      : 'w-1.5 bg-[#D3CBBD] hover:bg-[#A8A095]'
                   }`}
                 />
               );
@@ -537,7 +507,7 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
             type="button"
             onClick={() => step(1)}
             aria-label="Next product"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-[#CBD5E1] backdrop-blur-xl transition-all hover:border-white/25 hover:bg-white/[0.1] hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-[#1C1917] shadow-[0_6px_16px_-8px_rgba(28,25,23,0.12)] transition-colors hover:border-[#D3CBBD] hover:bg-[#EFEBE2] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -545,7 +515,7 @@ export const SpatialArchCarousel: React.FC<SpatialArchCarouselProps> = ({
       )}
 
       {/* Subtle Counter Index */}
-      <div className="mt-3 text-center text-[11px] font-mono-tabular tracking-widest text-[#64748B]">
+      <div className="mt-3 text-center text-[11px] font-mono-tabular tracking-widest text-[#78716C]">
         {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
       </div>
     </div>

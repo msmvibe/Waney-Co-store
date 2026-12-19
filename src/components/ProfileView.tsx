@@ -470,8 +470,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   if (!isSuperAdmin && isLoadingStatus && !developer) {
     return (
       <main className="flex-1 mx-auto w-full max-w-[1100px] py-16 flex items-center justify-center">
-        <div className="inline-flex items-center gap-2.5 text-sm text-[#94A3B8]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#818CF8]" />
+        <div className="inline-flex items-center gap-2.5 text-sm text-[#78716C]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#1B3B2B]" />
           <span>Tekshirilmoqda...</span>
         </div>
       </main>
@@ -479,23 +479,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   }
 
   const inputClass =
-    'w-full h-10 rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 px-3.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors';
+    'w-full h-10 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] px-3.5 text-sm text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors';
   const inputSmClass =
-    'w-full h-9 rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 px-3 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors';
+    'w-full h-9 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] px-3 text-xs text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors';
   const inputLgClass =
-    'w-full h-11 rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 px-3.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors';
-  const labelClass = 'block text-xs font-medium text-[#CBD5E1] mb-1.5';
+    'w-full h-11 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] px-3.5 text-sm text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors';
+  const labelClass = 'block text-xs font-medium text-[#1C1917] mb-1.5';
   const ghostBtnClass =
-    'inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors whitespace-nowrap';
+    'inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-[#E2DDD2] bg-[#F4F1EA] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] text-xs font-medium text-[#1C1917] transition-colors whitespace-nowrap';
 
   const renderPublishComposer = () => (
     <section className="glass-obsidian-card rounded-2xl p-6 sm:p-7 space-y-5">
-      <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
+      <div className="flex items-start justify-between gap-4 border-b border-[#E2DDD2] pb-4">
         <div className="space-y-1">
-          <h2 className="font-display text-base sm:text-lg font-semibold text-[#F8FAFC]">
+          <h2 className="font-display text-base sm:text-lg font-semibold text-[#1C1917]">
             {editingProductId ? t.profileEditHeading : t.profilePublishHeading}
           </h2>
-          <p className="text-xs text-[#A5B4FC] font-medium">
+          <p className="text-xs text-[#C25934] font-medium">
             {isSuperAdmin
               ? t.superAdminOfficialPublishNotice
               : t.developerFreeOnlyNotice}
@@ -509,7 +509,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onResetOpenPublisher?.();
           }}
           aria-label={t.profileCancelButton}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.1] transition-colors shrink-0"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E2DDD2] bg-[#F4F1EA] text-[#78716C] hover:text-[#1C1917] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] transition-colors shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -517,7 +517,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       <form onSubmit={handlePublishSubmit} className="space-y-5">
         <div>
-          <label className="block text-xs font-medium text-[#CBD5E1] mb-2">
+          <label className="block text-xs font-medium text-[#1C1917] mb-2">
             {t.categoryLabel}
           </label>
           <div className="flex flex-wrap gap-2">
@@ -528,10 +528,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => handleCategoryChange(cat)}
-                  className={`h-9 px-3.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap ${
+                  className={`h-9 px-3.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap border ${
                     active
-                      ? 'spatial-cta-primary text-[#F8FAFC]'
-                      : 'border border-white/[0.1] bg-white/[0.04] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08]'
+                      ? 'border-[#C25934] bg-[#C25934] text-[#FBF9F5]'
+                      : 'border-[#E2DDD2] bg-[#F4F1EA] text-[#78716C] hover:text-[#1C1917] hover:border-[#D3CBBD]'
                   }`}
                 >
                   {cat}
@@ -586,15 +586,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         {/* Optional Cross-Platform Installer Links */}
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-3">
-          <p className="text-[11px] font-medium text-[#94A3B8]">
+        <div className="rounded-xl border border-[#E2DDD2] bg-[#F4F1EA] p-4 space-y-3">
+          <p className="text-[11px] font-medium text-[#78716C]">
             Smart Download platforma havolalari (ixtiyoriy — foydalanuvchi qurilmasiga mos installer ochiladi)
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="comm-android-url"
-                className="block text-[11px] font-medium text-[#CBD5E1] mb-1"
+                className="block text-[11px] font-medium text-[#1C1917] mb-1"
               >
                 Android (.apk)
               </label>
@@ -610,7 +610,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div>
               <label
                 htmlFor="comm-windows-url"
-                className="block text-[11px] font-medium text-[#CBD5E1] mb-1"
+                className="block text-[11px] font-medium text-[#1C1917] mb-1"
               >
                 Windows (.msix / .exe)
               </label>
@@ -626,7 +626,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div>
               <label
                 htmlFor="comm-mac-url"
-                className="block text-[11px] font-medium text-[#CBD5E1] mb-1"
+                className="block text-[11px] font-medium text-[#1C1917] mb-1"
               >
                 macOS (.dmg / .pkg)
               </label>
@@ -646,7 +646,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="space-y-1.5">
           <label
             htmlFor="comm-icon"
-            className="block text-xs font-medium text-[#CBD5E1]"
+            className="block text-xs font-medium text-[#1C1917]"
           >
             Ikonka rasm yoki URL
           </label>
@@ -657,15 +657,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               category={category}
               className="w-10 h-10 rounded-xl shrink-0"
             />
-            <label className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-[#F8FAFC] cursor-pointer shrink-0 transition-colors">
+            <label className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#F4F1EA] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] text-xs font-medium text-[#1C1917] cursor-pointer shrink-0 transition-colors">
               {isUploadingIcon ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#818CF8]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1B3B2B]" />
                   <span>{t.uploadingMediaLabel}</span>
                 </>
               ) : (
                 <>
-                  <Upload className="w-3.5 h-3.5 text-[#818CF8]" />
+                  <Upload className="w-3.5 h-3.5 text-[#1B3B2B]" />
                   <span>{t.uploadImageButton}</span>
                 </>
               )}
@@ -683,19 +683,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               value={iconUrl}
               onChange={(e) => setIconUrl(e.target.value)}
               placeholder="https://..."
-              className="flex-1 min-w-0 h-10 rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 px-3 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors"
+              className="flex-1 min-w-0 h-10 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] px-3 text-xs text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors"
             />
           </div>
         </div>
 
         {/* Screenshots Uploader (Max 3) */}
-        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-3">
+        <div className="rounded-xl border border-[#E2DDD2] bg-[#F4F1EA] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-[#F8FAFC] tabular-nums">
+            <span className="text-xs font-semibold text-[#1C1917] tabular-nums">
               {t.screenshotsLimitLabel(screenshots.length)}
             </span>
             {screenshots.length >= 3 && (
-              <span className="text-[11px] font-medium text-[#A5B4FC]">
+              <span className="text-[11px] font-medium text-[#C25934]">
                 {t.mediaMaxReachedNote}
               </span>
             )}
@@ -706,7 +706,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               {screenshots.map((shotUrl, idx) => (
                 <div
                   key={`${idx}-${shotUrl.slice(-16)}`}
-                  className="relative aspect-video rounded-xl overflow-hidden border border-white/[0.12] bg-[#0B0C12]"
+                  className="relative aspect-video rounded-xl overflow-hidden border border-[#E2DDD2] bg-[#FBF9F5]"
                 >
                   <img
                     src={shotUrl}
@@ -718,7 +718,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     onClick={() => handleRemoveScreenshot(idx)}
                     aria-label={`Remove screenshot ${idx + 1}`}
-                    className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/75 border border-white/15 text-white hover:bg-rose-600 transition-colors"
+                    className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#1C1917]/80 text-[#FBF9F5] hover:bg-[#B42318] transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -729,8 +729,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {screenshots.length < 3 && (
             <div className="space-y-2.5">
-              <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#6366F1]/45 bg-[#0B0C12]/60 hover:bg-[#4F46E5]/10 px-4 py-4 text-center cursor-pointer transition-colors">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#A5B4FC]">
+              <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C25934]/55 bg-[#F5EBE6]/50 hover:bg-[#F5EBE6] px-4 py-4 text-center cursor-pointer transition-colors">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#C25934]">
                   {isUploadingScreenshot ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -743,7 +743,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     </>
                   )}
                 </div>
-                <span className="text-[11px] text-[#94A3B8]">
+                <span className="text-[11px] text-[#78716C]">
                   {t.chooseImagesDeviceHint}
                 </span>
                 <input
@@ -760,7 +760,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowScreenshotUrlInput((prev) => !prev)}
-                  className="text-[11px] font-medium text-[#94A3B8] hover:text-[#A5B4FC] underline underline-offset-2 transition-colors"
+                  className="text-[11px] font-medium text-[#78716C] hover:text-[#1B3B2B] underline underline-offset-2 transition-colors"
                 >
                   {t.orAddViaUrlToggle}
                 </button>
@@ -784,7 +784,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={handleAddScreenshotUrl}
-                    className="h-9 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.1] text-xs font-medium text-[#F8FAFC] shrink-0 transition-colors"
+                    className="h-9 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] text-xs font-medium text-[#1C1917] shrink-0 transition-colors"
                   >
                     {t.addUrlButton}
                   </button>
@@ -804,7 +804,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Ilova yoki bot imkoniyatlari haqida..."
-            className="w-full rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 p-3.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors"
+            className="w-full rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] p-3.5 text-sm text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors"
           />
         </div>
 
@@ -814,9 +814,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="checkbox"
               checked={isFeaturedInput}
               onChange={(e) => setIsFeaturedInput(e.target.checked)}
-              className="h-4 w-4 rounded border-white/20 bg-[#0B0C12] accent-[#6366F1]"
+              className="h-4 w-4 rounded border-[#E2DDD2] bg-[#FBF9F5] accent-[#1B3B2B]"
             />
-            <span className="text-xs font-medium text-[#CBD5E1]">
+            <span className="text-xs font-medium text-[#1C1917]">
               {t.superAdminFeaturedToggle}
             </span>
           </label>
@@ -825,7 +825,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {formError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+            className="rounded-xl border border-[#E8C7C1] bg-[#FAF1EF] px-3.5 py-2.5 text-xs font-medium text-[#B42318]"
           >
             {formError}
           </p>
@@ -839,14 +839,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               setIsPublisherOpen(false);
               onResetOpenPublisher?.();
             }}
-            className="h-10 px-4 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors"
+            className="h-10 px-4 rounded-xl text-xs font-medium text-[#78716C] hover:text-[#1C1917] hover:bg-[#EFEBE2] transition-colors"
           >
             {t.profileCancelButton}
           </button>
           <button
             type="submit"
             disabled={isSubmittingProd || isUploadingIcon || isUploadingScreenshot}
-            className="spatial-cta-primary inline-flex items-center gap-1.5 h-10 px-6 rounded-xl text-xs sm:text-sm font-medium text-[#F8FAFC] transition-all disabled:opacity-60"
+            className="spatial-cta-primary inline-flex items-center gap-1.5 h-10 px-6 rounded-xl text-xs sm:text-sm font-medium text-[#FBF9F5] transition-colors disabled:opacity-60"
           >
             <Check className="w-4 h-4" />
             <span>
@@ -876,17 +876,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 setShowRegistrationForm(false);
                 setRegError('');
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#78716C] hover:text-[#1C1917] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.backButton}</span>
             </button>
 
             <div className="space-y-1.5">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#F8FAFC] tracking-tight">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#1C1917] tracking-tight">
                 {t.developerRegisterHeading}
               </h1>
-              <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
                 {t.developerRegisterSubtitle}
               </p>
             </div>
@@ -955,7 +955,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   href="https://t.me/waneyco_verifybot"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#A5B4FC] hover:text-[#F8FAFC] hover:underline transition-colors"
+                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#1B3B2B] hover:underline transition-colors"
                 >
                   <span>{t.developerGetIdBotLink}</span>
                   <ExternalLink className="w-3 h-3 shrink-0" />
@@ -987,14 +987,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 value={bioInput}
                 onChange={(e) => setBioInput(e.target.value)}
                 placeholder={t.developerBioPlaceholder}
-                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0C12]/80 p-3.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#7C3AED]/80 focus:ring-2 focus:ring-[#4F46E5]/25 transition-colors"
+                className="w-full rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] p-3.5 text-sm text-[#1C1917] placeholder:text-[#9C948C] focus:outline-none focus:border-[#1B3B2B] focus:ring-2 focus:ring-[#1B3B2B]/15 transition-colors"
               />
             </div>
 
             {regError && (
               <p
                 role="alert"
-                className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300"
+                className="rounded-xl border border-[#E8C7C1] bg-[#FAF1EF] px-3.5 py-2.5 text-xs font-medium text-[#B42318]"
               >
                 {regError}
               </p>
@@ -1003,7 +1003,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="submit"
               disabled={isSubmittingDev}
-              className="spatial-cta-primary w-full min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-medium text-[#F8FAFC] transition-all disabled:opacity-60"
+              className="spatial-cta-primary w-full min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-medium text-[#FBF9F5] transition-colors disabled:opacity-60"
             >
               {isSubmittingDev ? '...' : t.developerRegisterSubmit}
             </button>
@@ -1020,19 +1020,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <section className="glass-obsidian-card rounded-3xl p-6 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="flex items-start gap-4 min-w-0">
-              <div className="spatial-cta-primary w-14 h-14 rounded-2xl text-[#F8FAFC] flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-[#1B3B2B] text-[#FBF9F5] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-7 h-7" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center flex-wrap gap-2">
-                  <h1 className="font-display text-lg sm:text-xl font-semibold text-[#F8FAFC]">
+                  <h1 className="font-display text-lg sm:text-xl font-semibold text-[#1C1917]">
                     {t.superAdminTitle}
                   </h1>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#6366F1]/35 bg-[#4F46E5]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#C7D2FE] font-mono-tabular">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#E8CFC5] bg-[#F5EBE6] px-2.5 py-0.5 text-[11px] font-semibold text-[#C25934] font-mono-tabular">
                     ID {SUPER_ADMIN_TELEGRAM_ID}
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed max-w-xl">
+                <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed max-w-xl">
                   {t.superAdminSubtitle}
                 </p>
               </div>
@@ -1049,7 +1049,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     setIsPublisherOpen(true);
                   }
                 }}
-                className="spatial-cta-primary inline-flex items-center gap-2 h-10 px-5 rounded-xl text-xs sm:text-sm font-medium text-[#F8FAFC] transition-all whitespace-nowrap"
+                className="spatial-cta-primary inline-flex items-center gap-2 h-10 px-5 rounded-xl text-xs sm:text-sm font-medium text-[#FBF9F5] transition-colors whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>{t.superAdminPublishButton.replace(/^\+\s*/, '')}</span>
@@ -1071,7 +1071,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300 flex items-center gap-2"
+            className="rounded-xl border border-[#E8CFC5] bg-[#F5EBE6] px-4 py-3 text-sm font-medium text-[#C25934] flex items-center gap-2"
           >
             <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t.superAdminOfficialSuccess}</span>
@@ -1091,14 +1091,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         />
 
         <section className="space-y-4">
-          <h2 className="font-display text-base sm:text-lg font-semibold text-[#F8FAFC]">
+          <h2 className="font-display text-base sm:text-lg font-semibold text-[#1C1917]">
             {t.superAdminOfficialListHeading}
           </h2>
-          <div className="glass-obsidian-card divide-y divide-white/[0.08] rounded-2xl overflow-hidden">
+          <div className="glass-obsidian-card divide-y divide-[#E2DDD2] rounded-2xl overflow-hidden">
             {officialProducts.map((product) => (
               <div
                 key={product.id}
-                className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors"
+                className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-[#F4F1EA] transition-colors"
               >
                 <button
                   type="button"
@@ -1113,14 +1113,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   />
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center flex-wrap gap-2">
-                      <p className="text-sm font-semibold text-[#F8FAFC] truncate">
+                      <p className="text-sm font-semibold text-[#1C1917] truncate">
                         {product.title}
                       </p>
-                      <span className="inline-flex items-center rounded-full border border-emerald-400/25 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                      <span className="inline-flex items-center rounded-full border border-[#E8CFC5] bg-[#F5EBE6] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#C25934]">
                         {t.statusApproved}
                       </span>
                     </div>
-                    <p className="text-xs text-[#94A3B8] truncate">
+                    <p className="text-xs text-[#78716C] truncate">
                       {product.category} · {product.platform}
                       {product.version && (
                         <>
@@ -1128,7 +1128,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           <span className="font-mono-tabular">{product.version}</span>
                         </>
                       )}{' '}
-                      · <span className="text-[#A5B4FC] font-medium">{t.freeLabel}</span>
+                      · <span className="text-[#1B3B2B] font-medium">{t.freeLabel}</span>
                     </p>
                   </div>
                 </button>
@@ -1137,15 +1137,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditorForProduct(product)}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#F8FAFC] hover:bg-white/[0.1] transition-colors"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] text-xs font-medium text-[#1C1917] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] transition-colors"
                   >
-                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Pencil className="w-3.5 h-3.5 text-[#1B3B2B]" aria-hidden="true" />
                     <span className="hidden sm:inline">{t.profileEditApp}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteProduct(product.id)}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#94A3B8] hover:text-rose-300 hover:border-rose-400/30 hover:bg-rose-500/10 transition-colors"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] text-xs font-medium text-[#78716C] hover:text-[#B42318] hover:border-[#D9A39A] hover:bg-[#FAF1EF] transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">{t.profileDeleteApp}</span>
@@ -1165,15 +1165,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <main className="flex-1 mx-auto w-full max-w-[1000px] py-8 sm:py-12">
         <div className="flex items-center justify-center">
           <div className="glass-obsidian-card w-full max-w-md rounded-3xl p-7 sm:p-9 text-center space-y-5">
-            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.05] text-[#A5B4FC]">
+            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E2DDD2] bg-[#F4F1EA] text-[#1B3B2B]">
               <Code2 className="w-7 h-7" aria-hidden="true" />
             </div>
 
             <div className="space-y-2">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#F8FAFC] tracking-tight">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#1C1917] tracking-tight">
                 {t.notDeveloperHeading}
               </h1>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
+              <p className="text-sm text-[#78716C] leading-relaxed">
                 {developer?.status === 'rejected'
                   ? t.notDeveloperRejectedNote
                   : t.notDeveloperSubtitle}
@@ -1183,18 +1183,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="button"
               onClick={() => setShowRegistrationForm(true)}
-              className="spatial-cta-primary w-full min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-medium text-[#F8FAFC] transition-all"
+              className="spatial-cta-primary w-full min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-medium text-[#FBF9F5] transition-colors"
             >
               {t.applyDeveloperButton}
             </button>
 
-            <div className="pt-3 border-t border-white/[0.08] space-y-3">
+            <div className="pt-3 border-t border-[#E2DDD2] space-y-3">
               {!showIdChecker ? (
                 <div className="flex items-center justify-center gap-3 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setShowIdChecker(true)}
-                    className="text-xs font-medium text-[#A5B4FC] hover:text-[#F8FAFC] hover:underline transition-colors"
+                    className="text-xs font-medium text-[#1B3B2B] hover:underline transition-colors"
                   >
                     {t.checkTelegramIdToggle}
                   </button>
@@ -1202,7 +1202,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="text-xs text-[#94A3B8] hover:text-[#F8FAFC] transition-colors"
+                      className="text-xs text-[#78716C] hover:text-[#1C1917] transition-colors"
                     >
                       ({activeTelegramId} · {t.profileSignOutButton})
                     </button>
@@ -1220,7 +1220,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   />
                   <button
                     type="submit"
-                    className="spatial-cta-primary h-9 px-3.5 rounded-xl text-[#F8FAFC] text-xs font-medium transition-all shrink-0"
+                    className="spatial-cta-primary h-9 px-3.5 rounded-xl text-[#FBF9F5] text-xs font-medium transition-colors shrink-0"
                   >
                     {t.checkTelegramIdButton}
                   </button>
@@ -1241,59 +1241,59 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="glass-obsidian-card w-full max-w-lg rounded-3xl p-7 sm:p-8 space-y-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-500/12 text-amber-300 shrink-0">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934] shrink-0">
                   <Clock className="w-6 h-6" aria-hidden="true" />
                 </div>
                 <div>
-                  <span className="inline-flex items-center rounded-full border border-amber-400/25 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                  <span className="inline-flex items-center rounded-full border border-[#E8CFC5] bg-[#F5EBE6] px-2.5 py-0.5 text-[11px] font-semibold text-[#C25934]">
                     {t.developerPendingBadge}
                   </span>
-                  <h1 className="font-display mt-1.5 text-lg sm:text-xl font-semibold text-[#F8FAFC]">
+                  <h1 className="font-display mt-1.5 text-lg sm:text-xl font-semibold text-[#1C1917]">
                     {t.developerPendingHeading}
                   </h1>
                 </div>
               </div>
             </div>
 
-            <p className="text-sm text-[#94A3B8] leading-relaxed">
+            <p className="text-sm text-[#78716C] leading-relaxed">
               {t.developerPendingSubtitle}
             </p>
 
-            <dl className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-2.5 text-xs sm:text-sm">
+            <dl className="rounded-xl border border-[#E2DDD2] bg-[#F4F1EA] p-4 space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="text-[#94A3B8]">{t.developerNameLabel}</dt>
-                <dd className="font-semibold text-[#F8FAFC] text-right">
+                <dt className="text-[#78716C]">{t.developerNameLabel}</dt>
+                <dd className="font-semibold text-[#1C1917] text-right">
                   {developer.studioName}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[#94A3B8]">{t.developerFullNameLabel}</dt>
-                <dd className="font-medium text-[#F8FAFC] text-right">
+                <dt className="text-[#78716C]">{t.developerFullNameLabel}</dt>
+                <dd className="font-medium text-[#1C1917] text-right">
                   {developer.fullName}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[#94A3B8]">{t.developerTelegramLabel}</dt>
-                <dd className="font-medium text-[#A5B4FC] text-right">
+                <dt className="text-[#78716C]">{t.developerTelegramLabel}</dt>
+                <dd className="font-medium text-[#C25934] text-right">
                   {developer.telegramUsername}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[#94A3B8]">{t.developerTelegramIdLabel}</dt>
-                <dd className="font-mono-tabular text-[#F8FAFC] text-right">
+                <dt className="text-[#78716C]">{t.developerTelegramIdLabel}</dt>
+                <dd className="font-mono-tabular text-[#1C1917] text-right">
                   {developer.telegramId}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[#94A3B8]">{t.developerPhoneLabel}</dt>
-                <dd className="font-mono-tabular text-[#F8FAFC] text-right">
+                <dt className="text-[#78716C]">{t.developerPhoneLabel}</dt>
+                <dd className="font-mono-tabular text-[#1C1917] text-right">
                   {developer.phoneNumber}
                 </dd>
               </div>
               {developer.bio && (
-                <div className="pt-2.5 border-t border-white/[0.08]">
-                  <dt className="text-[#94A3B8] mb-1">{t.developerBioLabel}</dt>
-                  <dd className="text-[#CBD5E1] leading-relaxed">
+                <div className="pt-2.5 border-t border-[#E2DDD2]">
+                  <dt className="text-[#78716C] mb-1">{t.developerBioLabel}</dt>
+                  <dd className="text-[#1C1917] leading-relaxed">
                     {developer.bio}
                   </dd>
                 </div>
@@ -1304,7 +1304,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={onRefreshStatus}
-                className="spatial-cta-primary inline-flex items-center gap-1.5 h-10 px-4 rounded-xl text-xs font-medium text-[#F8FAFC] transition-all"
+                className="spatial-cta-primary inline-flex items-center gap-1.5 h-10 px-4 rounded-xl text-xs font-medium text-[#FBF9F5] transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Holatni yangilash</span>
@@ -1334,27 +1334,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <section className="glass-obsidian-card rounded-3xl p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="spatial-cta-primary w-14 h-14 rounded-2xl text-[#F8FAFC] flex items-center justify-center font-display text-lg font-semibold shrink-0">
+            <div className="w-14 h-14 rounded-2xl bg-[#1B3B2B] text-[#FBF9F5] flex items-center justify-center font-display text-lg font-semibold shrink-0">
               {getInitials(developer.studioName)}
             </div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex items-center flex-wrap gap-2">
-                <h1 className="font-display text-lg sm:text-xl font-semibold text-[#F8FAFC] truncate">
+                <h1 className="font-display text-lg sm:text-xl font-semibold text-[#1C1917] truncate">
                   {developer.studioName}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#E8CFC5] bg-[#F5EBE6] px-2.5 py-0.5 text-[11px] font-semibold text-[#C25934]">
                   <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.developerVerifiedBadge}</span>
                 </span>
               </div>
 
-              <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs sm:text-sm text-[#94A3B8]">
+              <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs sm:text-sm text-[#78716C]">
                 <span>{developer.fullName}</span>
                 <a
                   href={`https://t.me/${tgHandleRaw}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-[#A5B4FC] hover:text-[#F8FAFC] hover:underline transition-colors"
+                  className="inline-flex items-center gap-1 font-medium text-[#1B3B2B] hover:underline transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{developer.telegramUsername}</span>
@@ -1366,7 +1366,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
 
               {developer.bio && (
-                <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed max-w-xl pt-0.5">
+                <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed max-w-xl pt-0.5">
                   {developer.bio}
                 </p>
               )}
@@ -1384,7 +1384,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   setIsPublisherOpen(true);
                 }
               }}
-              className="spatial-cta-primary inline-flex items-center gap-2 h-10 px-5 rounded-xl text-xs sm:text-sm font-medium text-[#F8FAFC] transition-all whitespace-nowrap"
+              className="spatial-cta-primary inline-flex items-center gap-2 h-10 px-5 rounded-xl text-xs sm:text-sm font-medium text-[#FBF9F5] transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>{t.profilePublishButton.replace(/^\+\s*/, '')}</span>
@@ -1406,7 +1406,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300 flex items-center gap-2"
+          className="rounded-xl border border-[#E8CFC5] bg-[#F5EBE6] px-4 py-3 text-sm font-medium text-[#C25934] flex items-center gap-2"
         >
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t.developerSubmitPendingSuccess}</span>
@@ -1418,24 +1418,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Developer's Published Free Apps & Bots with status badges */}
       <section className="space-y-4">
-        <h2 className="font-display text-base sm:text-lg font-semibold text-[#F8FAFC]">
+        <h2 className="font-display text-base sm:text-lg font-semibold text-[#1C1917]">
           {t.profileMyAppsHeading}
         </h2>
 
         {developerProducts.length === 0 ? (
-          <div className="glass-obsidian-card rounded-2xl p-10 text-center text-sm text-[#94A3B8]">
+          <div className="glass-obsidian-card rounded-2xl p-10 text-center text-sm text-[#78716C]">
             {t.profileNoAppsYet}
           </div>
         ) : (
-          <div className="glass-obsidian-card divide-y divide-white/[0.08] rounded-2xl overflow-hidden">
+          <div className="glass-obsidian-card divide-y divide-[#E2DDD2] rounded-2xl overflow-hidden">
             {developerProducts.map((product) => {
               const status = product.status ?? 'approved';
               const statusBadgeStyle =
                 status === 'approved'
-                  ? 'border border-emerald-400/25 bg-emerald-500/12 text-emerald-300'
+                  ? 'border border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934]'
                   : status === 'rejected'
-                  ? 'border border-rose-400/25 bg-rose-500/12 text-rose-300'
-                  : 'border border-amber-400/25 bg-amber-500/12 text-amber-300';
+                  ? 'border border-[#E8C7C1] bg-[#FAF1EF] text-[#B42318]'
+                  : 'border border-[#E2DDD2] bg-[#EFEBE2] text-[#78716C]';
               const statusLabel =
                 status === 'approved'
                   ? t.statusApproved
@@ -1446,7 +1446,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               return (
                 <div
                   key={product.id}
-                  className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors"
+                  className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-[#F4F1EA] transition-colors"
                 >
                   <button
                     type="button"
@@ -1461,7 +1461,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     />
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center flex-wrap gap-2">
-                        <p className="text-sm font-semibold text-[#F8FAFC] truncate">
+                        <p className="text-sm font-semibold text-[#1C1917] truncate">
                           {product.title}
                         </p>
                         <span
@@ -1470,7 +1470,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           {statusLabel}
                         </span>
                       </div>
-                      <p className="text-xs text-[#94A3B8] truncate">
+                      <p className="text-xs text-[#78716C] truncate">
                         {product.category} · {product.platform}
                         {product.version && (
                           <>
@@ -1479,7 +1479,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           </>
                         )}{' '}
                         ·{' '}
-                        <span className="text-[#A5B4FC] font-medium">
+                        <span className="text-[#1B3B2B] font-medium">
                           {t.freeLabel}
                         </span>
                       </p>
@@ -1490,15 +1490,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openEditorForProduct(product)}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#F8FAFC] hover:bg-white/[0.1] transition-colors"
+                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] text-xs font-medium text-[#1C1917] hover:border-[#D3CBBD] hover:bg-[#EFEBE2] transition-colors"
                     >
-                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Pencil className="w-3.5 h-3.5 text-[#1B3B2B]" aria-hidden="true" />
                       <span className="hidden sm:inline">{t.profileEditApp}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteProduct(product.id)}
-                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-medium text-[#94A3B8] hover:text-rose-300 hover:border-rose-400/30 hover:bg-rose-500/10 transition-colors"
+                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2DDD2] bg-[#FBF9F5] text-xs font-medium text-[#78716C] hover:text-[#B42318] hover:border-[#D9A39A] hover:bg-[#FAF1EF] transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span className="hidden sm:inline">{t.profileDeleteApp}</span>

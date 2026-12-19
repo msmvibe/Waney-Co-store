@@ -62,8 +62,8 @@ export default defineConfig(() => {
           short_name: 'Waney Store',
           description:
             'Waney & Co Store — Mobile Apps, PC Apps, Games, Websites va Telegram Bots rasmiy katalogi.',
-          theme_color: '#047857',
-          background_color: '#ffffff',
+          theme_color: '#F4F1EA',
+          background_color: '#F4F1EA',
           display: 'standalone',
           start_url: '/',
           scope: '/',

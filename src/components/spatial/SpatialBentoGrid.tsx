@@ -3,11 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowUpRight, BadgeCheck } from 'lucide-react';
 import type { StoreProduct } from '../../types/product';
 import { getSmartAppDownloadUrl } from '../../services/productStore';
-import {
-  getFallbackAuraColor,
-  getProductCtaLabel,
-  hexToRgba,
-} from '../../utils/productAura';
+import { getProductCtaLabel } from '../../utils/productAura';
 import { AppIcon } from '../AppIcon';
 
 interface SpatialBentoGridProps {
@@ -29,10 +25,10 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
     return (
       <div className="mx-auto flex min-h-[340px] max-w-lg flex-col items-center justify-center px-6 text-center">
         <div className="glass-obsidian-card w-full rounded-[28px] p-8 sm:p-10 space-y-4">
-          <p className="font-display text-xl font-semibold text-[#F8FAFC]">
+          <p className="font-display text-xl font-semibold text-[#1C1917]">
             No apps found
           </p>
-          <p className="text-sm text-[#94A3B8]">
+          <p className="text-sm text-[#78716C]">
             Switch category filters to browse all available products.
           </p>
           {onResetFilter && (
@@ -40,7 +36,7 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
               <button
                 type="button"
                 onClick={onResetFilter}
-                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-white transition-all hover:opacity-95"
+                className="spatial-cta-primary h-10 rounded-xl px-6 text-xs font-semibold text-[#FBF9F5] transition-colors"
               >
                 Show All
               </button>
@@ -60,7 +56,6 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
         {products.map((product, index) => {
           const ctaLabel = getProductCtaLabel(product.category);
           const isOfficial = product.source !== 'community';
-          const auraColor = getFallbackAuraColor(product);
           const smartDownloadUrl = getSmartAppDownloadUrl(product.id);
           const previewSrc =
             product.screenshots?.[0] ||
@@ -90,23 +85,10 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
                   onSelectProduct(product);
                 }
               }}
-              className={`glass-obsidian-card group relative flex flex-col justify-between overflow-hidden rounded-[24px] p-5 transition-all duration-300 hover:-translate-y-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
+              className={`glass-obsidian-card glass-obsidian-card-interactive group relative flex flex-col justify-between overflow-hidden rounded-[24px] p-5 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35 ${
                 isSpanHero ? 'sm:col-span-2 lg:col-span-2 min-h-[268px]' : 'min-h-[250px]'
               }`}
-              style={{
-                borderColor: 'rgba(255, 255, 255, 0.11)',
-              }}
             >
-              {/* Hover Aura Spotlight */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-20 -right-12 h-48 w-48 rounded-full opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-                style={{
-                  background: `radial-gradient(circle, ${hexToRgba(auraColor, 0.36)} 0%, transparent 70%)`,
-                  filter: 'blur(26px)',
-                }}
-              />
-
               {/* Subtle Preview Artwork for Wide Bento Hero Card */}
               {isSpanHero && previewSrc && (
                 <div className="pointer-events-none absolute inset-y-0 right-0 hidden sm:block w-[52%] overflow-hidden">
@@ -115,13 +97,13 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
                     alt=""
                     aria-hidden="true"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover opacity-35 transition-transform duration-700 group-hover:scale-105"
+                    className="h-full w-full object-cover opacity-30 transition-transform duration-700 group-hover:scale-105"
                   />
                   <div
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(90deg, rgba(14,15,22,1) 0%, rgba(14,15,22,0.55) 55%, rgba(14,15,22,0.18) 100%)',
+                        'linear-gradient(90deg, #FBF9F5 0%, rgba(251,249,245,0.72) 55%, rgba(251,249,245,0.22) 100%)',
                     }}
                   />
                 </div>
@@ -130,34 +112,25 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
               {/* Top: Icon with subtle reflection */}
               <div className="relative z-10 flex items-start justify-between gap-4">
                 <div className="relative flex flex-col items-center">
-                  <div
-                    className="rounded-[20px] p-0.5 transition-transform duration-300 group-hover:scale-[1.04]"
-                    style={{
-                      background: `linear-gradient(145deg, rgba(255,255,255,0.2), ${hexToRgba(
-                        auraColor,
-                        0.26
-                      )})`,
-                      boxShadow: `0 12px 26px -10px ${hexToRgba(auraColor, 0.5)}`,
-                    }}
-                  >
+                  <div className="rounded-[20px] border border-[#E2DDD2] bg-[#F4F1EA] p-0.5 transition-transform duration-300 group-hover:scale-[1.03]">
                     <AppIcon
                       src={product.iconUrl}
                       alt={product.title}
                       category={product.category}
                       className={`${
                         isSpanHero ? 'h-[76px] w-[76px]' : 'h-16 w-16'
-                      } rounded-[18px] border-0 bg-[#12131A] shadow-none`}
+                      } rounded-[18px] border-0 bg-[#FBF9F5] shadow-none`}
                     />
                   </div>
                   <div
                     aria-hidden="true"
-                    className="icon-reflection-mask pointer-events-none mt-0.5 h-5 w-16 overflow-hidden rounded-[18px] -scale-y-100 opacity-35 blur-[1px]"
+                    className="icon-reflection-mask pointer-events-none mt-0.5 h-5 w-16 overflow-hidden rounded-[18px] -scale-y-100 opacity-18"
                   >
                     <AppIcon
                       src={product.iconUrl}
                       alt=""
                       category={product.category}
-                      className="h-16 w-16 rounded-[18px] border-0 bg-[#12131A] shadow-none"
+                      className="h-16 w-16 rounded-[18px] border-0 bg-[#FBF9F5] shadow-none"
                     />
                   </div>
                 </div>
@@ -166,22 +139,24 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
               {/* Bottom: Clean Metadata + Honest CTA */}
               <div className="relative z-10 mt-auto flex flex-col gap-3.5 pt-3">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#94A3B8]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#78716C]">
                     <span>{product.category}</span>
-                    <span aria-hidden="true" className="text-white/25">
+                    <span aria-hidden="true" className="text-[#D3CBBD]">
                       ·
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[#E2E8F0]">
-                      <BadgeCheck
-                        className="h-3 w-3 shrink-0"
-                        style={{ color: isOfficial ? '#818CF8' : '#34D399' }}
-                        aria-hidden="true"
-                      />
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        isOfficial
+                          ? 'border-[#E8CFC5] bg-[#F5EBE6] text-[#C25934]'
+                          : 'border-[#E2DDD2] bg-[#EFEBE2] text-[#78716C]'
+                      }`}
+                    >
+                      <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{isOfficial ? 'Waney & Co' : 'Community Dev'}</span>
                     </span>
                   </div>
                   <h3
-                    className={`font-display font-semibold tracking-tight text-[#F8FAFC] leading-snug line-clamp-2 ${
+                    className={`font-display font-semibold tracking-tight text-[#1C1917] leading-snug line-clamp-2 ${
                       isSpanHero ? 'text-2xl sm:text-[26px] max-w-sm' : 'text-lg'
                     }`}
                   >
@@ -198,7 +173,7 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
                       e.stopPropagation();
                       onTrackAction(product.id);
                     }}
-                    className="spatial-cta-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-white transition-all active:scale-[0.98] whitespace-nowrap"
+                    className="spatial-cta-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-semibold text-[#FBF9F5] transition-colors active:scale-[0.98] whitespace-nowrap"
                   >
                     <span>{ctaLabel}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

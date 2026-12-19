@@ -3,30 +3,32 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --bg-obsidian: #050507;
-    --bg-nebula: #12131a;
-    --glass-surface: rgba(255, 255, 255, 0.04);
-    --glass-surface-strong: rgba(255, 255, 255, 0.065);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-border-subtle: rgba(255, 255, 255, 0.08);
-    --ink-titanium: #f8fafc;
-    --ink-secondary: #94a3b8;
-    --ink-muted: #64748b;
-    --accent-cobalt: #4f46e5;
-    --accent-indigo: #7c3aed;
+    color-scheme: light;
+    --bg-sand: #f4f1ea;
+    --bg-cream: #fbf9f5;
+    --bg-linen: #efebe2;
+    --border-stone: #e2ddd2;
+    --border-stone-strong: #d3cbbd;
+    --watermark-stone: #e6e0d4;
+    --ink-primary: #1c1917;
+    --ink-secondary: #78716c;
+    --ink-muted: #9c948c;
+    --accent-forest: #1b3b2b;
+    --accent-forest-hover: #132a1e;
+    --accent-terracotta: #c25934;
+    --accent-clay: #f5ebe6;
   }
 
   html {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #050507;
-    color: #f8fafc;
+    background-color: #f4f1ea;
+    color: #1c1917;
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #050507;
-    color: #f8fafc;
+    background-color: #f4f1ea;
+    color: #1c1917;
     overflow-x: clip;
   }
 
@@ -65,87 +67,59 @@
   scrollbar-width: none;
 }
 
-/* Liquid Obsidian Glass Surface */
+/* Matte Alabaster Cream Surfaces — zero glass blur, zero glow */
 .glass-obsidian {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
-    0 24px 60px rgba(0, 0, 0, 0.55);
+  background-color: #fbf9f5;
+  border: 1px solid #e2ddd2;
+  box-shadow: 0 10px 30px -10px rgba(28, 25, 23, 0.08);
 }
 
 .glass-obsidian-nav {
-  background: rgba(10, 11, 16, 0.68);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 44px rgba(0, 0, 0, 0.52);
+  background-color: #fbf9f5;
+  border: 1px solid #e2ddd2;
+  box-shadow: 0 10px 30px -10px rgba(28, 25, 23, 0.08);
 }
 
 .glass-obsidian-card {
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.065) 0%,
-    rgba(255, 255, 255, 0.025) 55%,
-    rgba(255, 255, 255, 0.015) 100%
-  );
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
-    0 28px 68px -18px rgba(0, 0, 0, 0.8);
+  background-color: #fbf9f5;
+  border: 1px solid #e2ddd2;
+  box-shadow: 0 10px 30px -10px rgba(28, 25, 23, 0.08);
+  transition: border-color 240ms ease, box-shadow 240ms ease;
 }
 
-/* Chrome-and-glass monumental horizon watermark */
+.glass-obsidian-card-interactive:hover {
+  border-color: #d3cbbd;
+  box-shadow: 0 14px 36px -12px rgba(28, 25, 23, 0.13);
+}
+
+/* Subtle debossed warm stone monumental watermark */
 .chrome-watermark {
-  background: linear-gradient(
-    180deg,
-    rgba(248, 250, 252, 0.13) 0%,
-    rgba(148, 163, 184, 0.075) 48%,
-    rgba(79, 70, 229, 0.03) 78%,
-    rgba(5, 5, 7, 0) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.045);
+  color: #e6e0d4;
+  text-shadow: 0 1px 0 rgba(251, 249, 245, 0.7);
 }
 
-/* Subtle glossy reflection under app icons */
+/* Subtle paper reflection fade under app icons */
 .icon-reflection-mask {
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.34), transparent 72%);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.34), transparent 72%);
+  mask-image: linear-gradient(to bottom, rgba(28, 25, 23, 0.14), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(28, 25, 23, 0.14), transparent 70%);
 }
 
-/* Electric Cobalt -> Indigo primary CTA */
+/* Deep Botanical Forest Green primary CTA — flat, matte, zero gradients */
 .spatial-cta-primary {
-  background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 55%, #7c3aed 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 10px 28px -6px rgba(79, 70, 229, 0.55);
+  background-color: #1b3b2b;
+  border: 1px solid #1b3b2b;
+  color: #fbf9f5;
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 .spatial-cta-primary:hover {
-  background: linear-gradient(135deg, #5b52f2 0%, #7c3aed 60%, #8b5cf6 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 14px 34px -6px rgba(124, 58, 237, 0.65);
+  background-color: #132a1e;
+  border-color: #132a1e;
 }
 
-/* Delicate spatial starfield grain */
+/* Clean matte horizon (no grid/glow lines) */
 .spatial-grid-floor {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 70% 55% at 50% 42%, black 15%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 55% at 50% 42%, black 15%, transparent 75%);
+  display: none;
 }
 
 .preserve-3d {

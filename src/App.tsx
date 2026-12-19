@@ -137,7 +137,7 @@ export default function App() {
     null
   );
   const [hoveredProduct, setHoveredProduct] = useState<StoreProduct | null>(null);
-  const [activeAuraColor, setActiveAuraColor] = useState<string>('#4F46E5');
+  const [activeAuraColor, setActiveAuraColor] = useState<string>('#C25934');
   const auraCleanupRef = useRef<(() => void) | null>(null);
 
   const [storeDownloadLinks, setStoreDownloadLinks] = useState<StoreDownloadLinks>({
@@ -294,7 +294,7 @@ export default function App() {
       auraCleanupRef.current = null;
     }
     if (!auraSubject) {
-      setActiveAuraColor('#4F46E5');
+      setActiveAuraColor('#C25934');
       return;
     }
     setActiveAuraColor(getFallbackAuraColor(auraSubject));
@@ -561,8 +561,8 @@ export default function App() {
   const isSuperAdminActive = activeTelegramId === SUPER_ADMIN_TELEGRAM_ID;
 
   return (
-    <div className="relative min-h-screen bg-[#050507] text-[#F8FAFC] flex flex-col overflow-x-clip">
-      {/* Persistent Deep Obsidian Space + Volumetric Dynamic Product Aura + Kinetic Chrome Watermark */}
+    <div className="relative min-h-screen bg-[#F4F1EA] text-[#1C1917] flex flex-col overflow-x-clip">
+      {/* Matte Warm Sand Canvas + Debossed Stone Watermark */}
       <SpatialBackdrop auraColor={activeAuraColor} />
 
       {/* Minimal Floating Spatial Navigation Header */}
@@ -588,9 +588,9 @@ export default function App() {
                   setShowProfileView(false);
                   setOpenPublisherOnProfile(false);
                 }}
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-full border border-white/[0.14] bg-[#0B0C12]/80 text-xs font-medium text-[#F8FAFC] backdrop-blur-xl hover:bg-white/[0.1] hover:border-white/25 transition-colors"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-full border border-[#E2DDD2] bg-[#FBF9F5] text-xs font-medium text-[#1C1917] shadow-[0_6px_16px_-8px_rgba(28,25,23,0.12)] hover:bg-[#EFEBE2] hover:border-[#D3CBBD] transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowLeft className="w-3.5 h-3.5 text-[#1B3B2B]" aria-hidden="true" />
                 <span>Back to Showcase</span>
               </button>
             </div>
@@ -629,14 +629,14 @@ export default function App() {
             {/* Compact Hero Stage Header & View Switcher */}
             <div className="mx-auto flex w-full max-w-[1360px] flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 pb-4 sm:pb-6">
               <div className="text-center sm:text-left">
-                <h1 className="font-display text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+                <h1 className="font-display text-lg sm:text-2xl font-semibold tracking-tight text-[#1C1917]">
                   {activeCategory === 'All'
                     ? 'Spatial App Showcase'
                     : activeCategory}
                 </h1>
               </div>
 
-              {/* Sleek Floating View Switcher: Spatial 3D vs Bento Grid */}
+              {/* Tactile View Switcher: Spatial 3D vs Bento Grid */}
               <div
                 role="group"
                 aria-label="Showcase view mode"
@@ -648,8 +648,8 @@ export default function App() {
                   aria-pressed={viewMode === 'spatial'}
                   className={`relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors ${
                     viewMode === 'spatial'
-                      ? 'text-white'
-                      : 'text-[#94A3B8] hover:text-white'
+                      ? 'text-[#FBF9F5]'
+                      : 'text-[#78716C] hover:text-[#1C1917]'
                   }`}
                 >
                   {viewMode === 'spatial' && (
@@ -660,7 +660,7 @@ export default function App() {
                         stiffness: 380,
                         damping: 30,
                       }}
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] shadow-[0_0_18px_rgba(99,102,241,0.5)]"
+                      className="absolute inset-0 rounded-full bg-[#1B3B2B]"
                     />
                   )}
                   <Orbit className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
@@ -673,8 +673,8 @@ export default function App() {
                   aria-pressed={viewMode === 'bento'}
                   className={`relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors ${
                     viewMode === 'bento'
-                      ? 'text-white'
-                      : 'text-[#94A3B8] hover:text-white'
+                      ? 'text-[#FBF9F5]'
+                      : 'text-[#78716C] hover:text-[#1C1917]'
                   }`}
                 >
                   {viewMode === 'bento' && (
@@ -685,7 +685,7 @@ export default function App() {
                         stiffness: 380,
                         damping: 30,
                       }}
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] shadow-[0_0_18px_rgba(99,102,241,0.5)]"
+                      className="absolute inset-0 rounded-full bg-[#1B3B2B]"
                     />
                   )}
                   <LayoutGrid
@@ -739,18 +739,18 @@ export default function App() {
           </main>
         )}
 
-        {/* Quiet Obsidian Glass Footer */}
-        <footer className="relative z-10 border-t border-white/[0.08] bg-[#050507]/70 backdrop-blur-xl">
-          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#94A3B8]">
-            <span className="tabular-nums text-[#64748B]">© 2026 Waney &amp; Co</span>
+        {/* Quiet Matte Cream Footer */}
+        <footer className="relative z-10 border-t border-[#E2DDD2] bg-[#FBF9F5]">
+          <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#78716C]">
+            <span className="tabular-nums text-[#78716C]">© 2026 Waney &amp; Co</span>
 
             <div className="flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
                 onClick={() => setIsInstallModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[#94A3B8] hover:text-white transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-[#78716C] hover:text-[#1C1917] transition-colors whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 text-[#1B3B2B]" aria-hidden="true" />
                 <span>{t.downloadAppButton}</span>
               </button>
 
@@ -758,9 +758,9 @@ export default function App() {
                 href="https://t.me/waneyco_supportbot"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[#94A3B8] hover:text-white transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-[#78716C] hover:text-[#1C1917] transition-colors whitespace-nowrap"
               >
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                <MessageSquare className="h-3.5 w-3.5 text-[#1B3B2B]" aria-hidden="true" />
                 <span>Support</span>
               </a>
 
@@ -770,9 +770,9 @@ export default function App() {
                   setShowProfileView(true);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-1.5 text-[#94A3B8] hover:text-white transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-[#78716C] hover:text-[#1C1917] transition-colors whitespace-nowrap"
               >
-                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                <User className="h-3.5 w-3.5 text-[#1B3B2B]" aria-hidden="true" />
                 <span>{t.tabProfile}</span>
               </button>
 
@@ -780,7 +780,7 @@ export default function App() {
               <div
                 role="group"
                 aria-label="Language"
-                className="inline-flex items-center gap-1 pl-2 border-l border-white/[0.1]"
+                className="inline-flex items-center gap-1 pl-2 border-l border-[#E2DDD2]"
               >
                 {LANGUAGES.map((lang) => {
                   const active = language === lang.code;
@@ -792,8 +792,8 @@ export default function App() {
                       aria-pressed={active}
                       className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
                         active
-                          ? 'text-[#A5B4FC]'
-                          : 'text-[#64748B] hover:text-[#E2E8F0]'
+                          ? 'text-[#C25934] bg-[#F5EBE6]'
+                          : 'text-[#78716C] hover:text-[#1C1917]'
                       }`}
                     >
                       {lang.label}
