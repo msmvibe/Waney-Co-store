@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="CoStore">
+  <!-- Smooth rounded-square (squircle) card with transparent outer canvas -->
+  <rect
+    x="16"
+    y="16"
+    width="480"
+    height="480"
+    rx="112"
+    fill="#FFFFFF"
+    stroke="#E2DDD2"
+    stroke-width="8"
+  />
+
+  <!-- Dual-contour arched handle drawn behind the bag body -->
+  <path
+    d="M172 192 A84 88 0 0 1 340 192"
+    fill="#FFFFFF"
+    stroke="#111111"
+    stroke-width="11"
+    stroke-linecap="round"
+  />
+  <path
+    d="M206 192 A50 54 0 0 1 306 192"
+    fill="#FFFFFF"
+    stroke="#111111"
+    stroke-width="11"
+    stroke-linecap="round"
+  />
+
+  <!-- Rounded shopping-bag body -->
+  <path
+    d="M162 188 L350 188 Q376 188 380 214 L400 368 Q404 404 368 404 L144 404 Q108 404 112 368 L132 214 Q136 188 162 188 Z"
+    fill="#FFFFFF"
+    stroke="#111111"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+
+  <!-- Twin handle eyelet dots -->
+  <circle cx="189" cy="230" r="17" fill="#111111" />
+  <circle cx="323" cy="230" r="17" fill="#111111" />
+
+  <!-- Bold centered COSTORE wordmark -->
+  <text
+    x="256"
+    y="334"
+    text-anchor="middle"
+    fill="#111111"
+    font-family="'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif"
+    font-size="44"
+    font-weight="900"
+    letter-spacing="0.5"
+  >COSTORE</text>
+</svg>
