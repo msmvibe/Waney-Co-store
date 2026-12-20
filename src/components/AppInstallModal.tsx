@@ -158,9 +158,9 @@ export const AppInstallModal: React.FC<AppInstallModalProps> = ({
         <div className="px-5 py-4 border-b border-[#E2DDD2] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/pwa-192x192.png"
-              alt="Waney & Co Store"
-              className="w-10 h-10 rounded-xl object-cover border border-[#E2DDD2] shrink-0"
+              src="/assets/aistudio/a_clean_vector_style_logo_ish_image_on_a_black_bac_d3696d6a.png"
+              alt="CoStore"
+              className="w-10 h-10 rounded-xl bg-white object-cover border border-[#E2DDD2] shrink-0"
             />
             <div className="min-w-0">
               <h2

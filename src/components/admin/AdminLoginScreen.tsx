@@ -71,12 +71,12 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             className="inline-flex items-center gap-3 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01875F] rounded-lg py-1"
           >
             <img
-              src="/assets/aistudio/image_b129cd7_4c6362fa.jpg"
-              alt="Waney & Co Store"
-              className="w-9 h-9 rounded-xl object-cover shrink-0 border border-white/10"
+              src="/assets/aistudio/a_clean_vector_style_logo_ish_image_on_a_black_bac_d3696d6a.png"
+              alt="CoStore"
+              className="w-9 h-9 rounded-xl bg-white object-cover shrink-0 border border-white/10"
             />
             <span className="text-[16px] font-semibold tracking-tight text-white">
-              Waney &amp; Co Store
+              CoStore
             </span>
           </a>
 

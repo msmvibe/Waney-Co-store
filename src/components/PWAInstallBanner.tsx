@@ -26,9 +26,9 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({ t }) => {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/pwa-192x192.png"
-              alt="Waney & Co Store"
-              className="w-9 h-9 rounded-xl object-cover border border-[#E8EAED] shrink-0"
+              src="/assets/aistudio/a_clean_vector_style_logo_ish_image_on_a_black_bac_d3696d6a.png"
+              alt="CoStore"
+              className="w-9 h-9 rounded-xl bg-white object-cover border border-[#E8EAED] shrink-0"
             />
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-semibold text-[#202124] truncate">
@@ -83,9 +83,9 @@ export const PWAInstallBanner: React.FC<PWAInstallBannerProps> = ({ t }) => {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
-                  src="/pwa-192x192.png"
-                  alt="Waney & Co Store"
-                  className="w-10 h-10 rounded-xl border border-[#E8EAED]"
+                  src="/assets/aistudio/a_clean_vector_style_logo_ish_image_on_a_black_bac_d3696d6a.png"
+                  alt="CoStore"
+                  className="w-10 h-10 rounded-xl bg-white object-cover border border-[#E8EAED]"
                 />
                 <h3 className="text-base font-semibold text-[#202124]">
                   {t.pwaIOSGuideTitle}

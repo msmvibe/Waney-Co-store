@@ -26,20 +26,20 @@ export const SpatialHeader: React.FC<SpatialHeaderProps> = ({
       <div className="mx-auto flex max-w-[1380px] flex-col gap-2.5">
         {/* Main Floating Matte Cream Header Bar */}
         <div className="glass-obsidian-nav pointer-events-auto flex h-14 items-center justify-between gap-3 sm:gap-6 rounded-2xl px-3.5 sm:px-5">
-          {/* Zone 1: Waney & Co Emblem */}
+          {/* Zone 1: CoStore Emblem */}
           <button
             type="button"
             onClick={onLogoClick}
-            aria-label="Waney & Co Store"
+            aria-label="CoStore"
             className="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B2B]/35"
           >
             <img
-              src="/assets/aistudio/image_b129cd7_4c6362fa.jpg"
-              alt="Waney & Co"
-              className="h-8 w-8 rounded-[10px] object-cover ring-1 ring-[#E2DDD2] shrink-0 transition-transform duration-200 group-hover:scale-105"
+              src="/assets/aistudio/a_clean_vector_style_logo_ish_image_on_a_black_bac_d3696d6a.png"
+              alt="CoStore"
+              className="h-8 w-8 rounded-[10px] bg-white object-cover ring-1 ring-[#E2DDD2] shrink-0 transition-transform duration-200 group-hover:scale-105"
             />
             <span className="font-display text-[15px] sm:text-base font-bold tracking-tight text-[#1C1917]">
-              Waney &amp; Co
+              CoStore
             </span>
           </button>
 

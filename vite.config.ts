@@ -58,10 +58,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Waney & Co Store',
-          short_name: 'Waney Store',
+          name: 'CoStore',
+          short_name: 'CoStore',
           description:
-            'Waney & Co Store — Mobile Apps, PC Apps, Games, Websites va Telegram Bots rasmiy katalogi.',
+            'CoStore by Waney & Co — Mobile Apps, PC Apps, Games, Websites va Telegram Bots rasmiy katalogi.',
           theme_color: '#F4F1EA',
           background_color: '#F4F1EA',
           display: 'standalone',
