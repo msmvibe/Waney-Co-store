@@ -1,18 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="CoStore">
-  <circle cx="32" cy="32" r="32" fill="#FFFFFF" />
-  <circle cx="32" cy="32" r="30.75" fill="none" stroke="#E2DDD2" stroke-width="2" />
-  <!-- Minimalist CoStore shopping bag -->
-  <path
-    d="M23.5 27.5V21.5C23.5 16.5 27.3 12.75 32 12.75C36.7 12.75 40.5 16.5 40.5 21.5V27.5"
+  <circle cx="32" cy="32" r="31" fill="#FFFFFF" stroke="#E2DDD2" stroke-width="2" />
+  <g
     fill="none"
-    stroke="#111111"
-    stroke-width="3.6"
+    stroke="#111827"
+    stroke-width="3.5"
     stroke-linecap="round"
-  />
-  <path
-    d="M21.2 25.5H42.8C45.3 25.5 47.4 27.4 47.7 29.9L49.1 43.2C49.5 46.8 46.7 50 43 50H21C17.3 50 14.5 46.8 14.9 43.2L16.3 29.9C16.6 27.4 18.7 25.5 21.2 25.5Z"
-    fill="#111111"
-  />
-  <circle cx="25.5" cy="31.5" r="2.15" fill="#FFFFFF" />
-  <circle cx="38.5" cy="31.5" r="2.15" fill="#FFFFFF" />
+    stroke-linejoin="round"
+  >
+    <path d="M23 25V20a9 9 0 0 1 18 0v5" />
+    <rect x="15" y="25" width="34" height="24" rx="4" />
+  </g>
+  <circle cx="23" cy="30.5" r="1.8" fill="#111827" />
+  <circle cx="41" cy="30.5" r="1.8" fill="#111827" />
 </svg>
